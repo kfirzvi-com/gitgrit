@@ -2395,6 +2395,24 @@ class Notification(models.Model):
         )
 
     @classmethod
+    def join_requested(cls, *, tenant_id, asker, note):
+        """Someone asked to join; the owners and admins answer from Members."""
+        body = f"{_display_name(asker)} asked to join this workspace."
+        if note:
+            body += f' "{note}"'
+        return cls._new(
+            tenant_id=tenant_id,
+            subject=_display_name(asker),
+            actor=asker,
+            kind=Kind.JOIN_REQUESTED,
+            severity=Severity.WARNING,
+            title="Asking to join",
+            body=body[:BODY_MAX],
+            url=reverse("tenant_settings") + "#section-members",
+            context={"asker_user_id": str(asker.pk)},
+        )
+
+    @classmethod
     def member_removed(cls, *, tenant_id, member, actor):
         """Someone was removed from the workspace, or left it (``actor`` is
         then the member themselves)."""

@@ -198,6 +198,15 @@ class MemberRoleChanged:
     changed_by_user_id: str | None = None
 
 
+@dataclass(frozen=True)
+class JoinRequested:
+    """Someone not in the workspace asked to join it (``JoinRequest``)."""
+
+    tenant_id: str
+    user_id: str
+    note: str = ""
+
+
 # --- Superuser events ------------------------------------------------------------
 
 
