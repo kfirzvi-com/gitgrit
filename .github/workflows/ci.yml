@@ -64,6 +64,18 @@ jobs:
           uv run --no-sync python manage.py spectacular --file /tmp/openapi.yaml --validate --fail-on-warn
           diff -u cli/openapi.yaml /tmp/openapi.yaml
 
+  # Trivy: fixable HIGH/CRITICAL CVEs in uv.lock, site/uv.lock and cli/go.mod,
+  # Dockerfile misconfigurations, and committed secrets. Settings live in
+  # trivy.yaml; accepted findings, each with a reason, in .trivyignore.yaml.
+  # Run the same scan locally with: scripts/trivy.sh fs --scanners vuln,secret,misconfig .
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Trivy scan
+        run: scripts/trivy.sh fs --scanners vuln,secret,misconfig .
+
   cli:
     runs-on: ubuntu-latest
     defaults:

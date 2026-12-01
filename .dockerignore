@@ -1,3 +1,34 @@
 # The Go CLI is released separately; the server image doesn't need it.
 cli/
 bin/
+
+# Secrets. `COPY . .` would otherwise bake a developer's local .env and
+# Kamal secrets into any image built from a working tree.
+.env
+.env.*
+!.env.example
+.kamal/secrets*
+config/deploy.*.yml
+
+# Local environments and build output: the image builds its own venv in
+# /opt/venv and runs collectstatic itself.
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+staticfiles/
+var/
+site/build/
+site/.cache/
+node_modules/
+
+# Not needed at runtime (CI passes GIT_SHA/GIT_TAG as build args).
+.git/
+.github/
+.DS_Store
+.vscode/
+
+# Local test artefacts.
+.coverage
+.pytest_cache/

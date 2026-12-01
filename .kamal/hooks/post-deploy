@@ -7,4 +7,4 @@ args=()
 [ -n "$KAMAL_DESTINATION" ] && args+=("-d" "$KAMAL_DESTINATION")
 
 echo "Building sandbox image on server..."
-"$KAMAL" server exec "${args[@]}" "cd /tmp && docker exec \$(docker ps -q --filter label=service=gitgrit --filter label=role=web -l) tar -cf - -C /app sandbox_image | tar -xf - && docker build -t gitgrit-sandbox:latest /tmp/sandbox_image && rm -rf /tmp/sandbox_image"
+"$KAMAL" server exec "${args[@]}" "cd /tmp && docker exec \$(docker ps -q --filter label=service=gitgrit --filter label=role=web -l) tar -cf - -C /app sandbox_image | tar -xf - && docker build --pull -t gitgrit-sandbox:latest /tmp/sandbox_image && rm -rf /tmp/sandbox_image"
