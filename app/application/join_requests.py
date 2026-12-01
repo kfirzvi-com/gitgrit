@@ -14,6 +14,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.urls import reverse
 
+from app.application.membership_service import add_member, actor_in, roster_of
 from app.application.outbox import send_later
 from app.domain import workspace_roles
 from app.domain.models import JoinRequest, Membership, Tenant
@@ -58,6 +59,35 @@ def request_to_join(user, owner_identifier: str, note: str = "") -> int:
     return made
 
 
+def pending_for_workspace(tenant: Tenant):
+    return (
+        JoinRequest.objects.filter(tenant=tenant, status=JoinRequest.Status.PENDING)
+        .select_related("user")
+        .order_by("created_at")
+    )
+
+
+def approve(join_request: JoinRequest, by, role: str) -> Membership:
+    """Add the asker as ``role``. The workspace rules decide whether ``by``
+    may give that role (``MembershipRuleError`` if not); nothing changes then."""
+    with transaction.atomic():
+        join_request.approve(by)
+        join_request.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+        membership = add_member(join_request.tenant, join_request.user, role, by=by)
+        _tell_asker(join_request, approved=True)
+    return membership
+
+
+def decline(join_request: JoinRequest, by) -> None:
+    roster = roster_of(join_request.tenant)
+    if not actor_in(roster, by).manages_members:
+        raise PermissionError("Only owners and admins answer join requests.")
+    with transaction.atomic():
+        join_request.decline(by)
+        join_request.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+        _tell_asker(join_request, approved=False)
+
+
 def _tell_owners(join_request: JoinRequest) -> None:
     owners = list(
         Membership.objects.filter(
@@ -74,5 +104,17 @@ def _tell_owners(join_request: JoinRequest) -> None:
             "workspace": join_request.tenant.name,
             "note": join_request.note,
             "review_path": reverse("tenant_settings") + "#section-members",
+        },
+    )
+
+
+def _tell_asker(join_request: JoinRequest, *, approved: bool) -> None:
+    send_later(
+        "join_answered",
+        [join_request.user.email] if join_request.user.email else [],
+        {
+            "workspace": join_request.tenant.name,
+            "approved": approved,
+            "login_path": reverse("account_login"),
         },
     )

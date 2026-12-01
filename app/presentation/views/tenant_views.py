@@ -14,7 +14,12 @@ from django.views.decorators.http import require_POST
 from django.views.generic import FormView, TemplateView
 from django_htmx.http import HttpResponseClientRedirect, HttpResponseClientRefresh
 
-from app.application import invitations, membership_service, project_management
+from app.application import (
+    invitations,
+    join_requests,
+    membership_service,
+    project_management,
+)
 from app.application.errors import NotFoundError
 from app.application.llm_providers import LLMProviderError, LLMProviderService
 from app.application.usage import UsageReport
@@ -184,6 +189,11 @@ def members_context(user, tenant):
             }
             for inv in invitations.pending_for_workspace(tenant)
         ],
+        "join_requests": (
+            list(join_requests.pending_for_workspace(tenant))
+            if actor.manages_members
+            else []
+        ),
         "can_leave": own is not None and not roster.is_last_owner(user.pk),
         "is_last_owner": roster.is_last_owner(user.pk),
     }

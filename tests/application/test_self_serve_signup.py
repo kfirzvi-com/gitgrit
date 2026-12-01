@@ -20,6 +20,7 @@ from app.application.workspace_service import (
     create_own_workspace,
 )
 from app.domain.models import JoinRequest, Membership
+from app.domain.workspace_roles import MembershipRuleError
 
 
 def _emails():
@@ -109,3 +110,41 @@ class TestJoinRequests(TestCase):
     def test_not_for_a_workspace_you_are_already_in(self):
         baker.make("app.Membership", tenant=self.tenant, user=self.asker, role="member")
         assert join_requests.request_to_join(self.asker, "grace") == 0
+
+    def test_approve_adds_member_with_role_and_emails_asker(self):
+        join_requests.request_to_join(self.asker, "grace")
+        request = JoinRequest.objects.get()
+
+        with _emails() as defer, self.captureOnCommitCallbacks(execute=True):
+            join_requests.approve(request, self.owner, "admin")
+
+        assert Membership.objects.get(tenant=self.tenant, user=self.asker).role == "admin"
+        request.refresh_from_db()
+        assert request.status == JoinRequest.Status.APPROVED
+        kwargs = defer.call_args.kwargs
+        assert kwargs["template"] == "join_answered"
+        assert kwargs["context"]["approved"] is True
+
+    def test_a_plain_member_cannot_approve(self):
+        member = baker.make("app.User")
+        baker.make("app.Membership", tenant=self.tenant, user=member, role="member")
+        join_requests.request_to_join(self.asker, "grace")
+        request = JoinRequest.objects.get()
+
+        with pytest.raises(MembershipRuleError):
+            join_requests.approve(request, member, "member")
+
+        request.refresh_from_db()
+        assert request.is_pending
+        assert not Membership.objects.filter(user=self.asker).exists()
+
+    def test_decline_emails_asker(self):
+        join_requests.request_to_join(self.asker, "grace")
+        request = JoinRequest.objects.get()
+
+        with _emails() as defer, self.captureOnCommitCallbacks(execute=True):
+            join_requests.decline(request, self.owner)
+
+        request.refresh_from_db()
+        assert request.status == JoinRequest.Status.DECLINED
+        assert defer.call_args.kwargs["context"]["approved"] is False

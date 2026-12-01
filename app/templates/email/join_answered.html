@@ -1,0 +1,14 @@
+{% extends "email/base.html" %}
+{% block preheader %}{% if approved %}You've joined {{ workspace }}.{% else %}Your request to join {{ workspace }} was declined.{% endif %}{% endblock %}
+{% block heading %}{% if approved %}You're in{% else %}Request declined{% endif %}{% endblock %}
+{% block content %}
+{% if approved %}
+<p>Your request was approved: you've joined the <strong>{{ workspace }}</strong> workspace on GitGrit.</p>
+{% include "email/_button.html" with url=site_url|add:login_path label="Open GitGrit" %}
+{% else %}
+<p>Your request to join the <strong>{{ workspace }}</strong> workspace was declined.</p>
+<p>You can still start a workspace of your own, or ask the owner directly.</p>
+{% include "email/_button.html" with url=site_url|add:login_path label="Open GitGrit" %}
+{% endif %}
+{% endblock %}
+{% block reason %}you asked to join a workspace on GitGrit{% endblock %}
