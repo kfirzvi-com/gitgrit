@@ -6,11 +6,14 @@ join requests from the members panel in workspace settings.
 """
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
 from app.application import join_requests
 from app.application.workspace_service import OwnWorkspaceRefused, create_own_workspace
+from app.domain.models import JoinRequest
+from app.domain.workspace_roles import ROLES, MembershipRuleError
+from app.presentation.views.tenant_views import _member_action_done
 from app.workspace_access import ACTIVE_TENANT_KEY
 
 MAX_WORKSPACE_NAME = 255
@@ -45,3 +48,36 @@ def request_join_view(request):
         "and we'll email you when they answer.",
     )
     return redirect("no_workspace")
+
+
+def _pending(request, pk) -> JoinRequest:
+    return get_object_or_404(
+        JoinRequest, pk=pk, tenant=request.tenant, status=JoinRequest.Status.PENDING
+    )
+
+
+@login_required
+@require_POST
+def approve_join_request(request, pk):
+    tenant = request.tenant
+    join_request = _pending(request, pk)
+    role = request.POST.get("role", "member")
+    if role not in ROLES:
+        return _member_action_done(request, tenant, "Pick a role.", "error")
+    try:
+        join_requests.approve(join_request, request.user, role)
+    except MembershipRuleError as e:
+        return _member_action_done(request, tenant, str(e), "error")
+    return _member_action_done(request, tenant, f"{join_request.user.email} joined.")
+
+
+@login_required
+@require_POST
+def decline_join_request(request, pk):
+    tenant = request.tenant
+    join_request = _pending(request, pk)
+    try:
+        join_requests.decline(join_request, request.user)
+    except PermissionError as e:
+        return _member_action_done(request, tenant, str(e), "error")
+    return _member_action_done(request, tenant, f"Declined {join_request.user.email}.")

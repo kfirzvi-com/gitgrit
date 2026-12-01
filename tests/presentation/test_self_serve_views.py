@@ -52,3 +52,50 @@ class TestNoWorkspaceWindow(TestCase):
 
         assert flash(hit) == flash(miss)
         assert JoinRequest.objects.filter(user=self.user, tenant=tenant).exists()
+
+
+@pytest.mark.django_db
+class TestAnsweringJoinRequests(TestCase):
+    def setUp(self):
+        self.owner = baker.make("app.User", email="owner@example.com")
+        self.tenant = baker.make("app.Tenant", name="Acme")
+        baker.make("app.Membership", tenant=self.tenant, user=self.owner, role="owner")
+        self.asker = baker.make("app.User", email="new@example.com")
+        self.request = baker.make(JoinRequest, tenant=self.tenant, user=self.asker)
+        self.client.force_login(self.owner)
+
+    def test_owner_sees_and_approves(self):
+        html = self.client.get("/tenants/settings/").content.decode()
+        assert 'data-join-request="new@example.com"' in html
+
+        with mock.patch("app.tasks.send_email.defer"):
+            self.client.post(f"/tenants/join-requests/{self.request.pk}/approve/", {"role": "member"})
+
+        assert Membership.objects.get(tenant=self.tenant, user=self.asker).role == "member"
+
+    def test_owner_declines(self):
+        with mock.patch("app.tasks.send_email.defer"):
+            self.client.post(f"/tenants/join-requests/{self.request.pk}/decline/")
+
+        self.request.refresh_from_db()
+        assert self.request.status == JoinRequest.Status.DECLINED
+
+    def test_another_workspaces_request_is_not_found(self):
+        other = baker.make("app.Tenant")
+        foreign = baker.make(JoinRequest, tenant=other, user=self.asker)
+
+        response = self.client.post(f"/tenants/join-requests/{foreign.pk}/decline/")
+
+        assert response.status_code == 404
+        foreign.refresh_from_db()
+        assert foreign.is_pending
+
+    def test_a_plain_member_cannot_decline(self):
+        member = baker.make("app.User")
+        baker.make("app.Membership", tenant=self.tenant, user=member, role="member")
+        self.client.force_login(member)
+
+        self.client.post(f"/tenants/join-requests/{self.request.pk}/decline/")
+
+        self.request.refresh_from_db()
+        assert self.request.is_pending

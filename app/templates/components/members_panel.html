@@ -104,6 +104,47 @@
         </div>
       </div>
 
+      {% if join_requests %}
+        <div class="card bg-base-100" id="join-requests">
+          <div class="card-body">
+            <h2 class="card-title">Asking to join</h2>
+            <p class="text-sm text-base-content/60">They asked to join {{ current_tenant.name }}. Pick a role and let them in, or decline.</p>
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead><tr><th>Email</th><th>Note</th><th>Asked</th><th></th></tr></thead>
+                <tbody>
+                  {% for jr in join_requests %}
+                  <tr data-join-request="{{ jr.user.email }}">
+                    <td>{{ jr.user.email }}</td>
+                    <td class="text-sm max-w-xs whitespace-pre-line">{{ jr.note|default:"—" }}</td>
+                    <td class="text-sm" title="{{ jr.created_at|date:'DATETIME_FORMAT' }}">{{ jr.created_at|timesince }} ago</td>
+                    <td class="text-right whitespace-nowrap">
+                      <form class="inline-flex gap-1" method="post" action="{% url 'approve_join_request' jr.id %}"
+                            hx-post="{% url 'approve_join_request' jr.id %}" hx-target="#members-panel" hx-swap="outerHTML">
+                        {% csrf_token %}
+                        <select name="role" aria-label="Role for {{ jr.user.email }}" class="select select-bordered select-xs">
+                          {% for value, label in invite_roles %}<option value="{{ value }}" {% if value == "member" %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-xs">Approve</button>
+                      </form>
+                      <form class="inline" method="post" action="{% url 'decline_join_request' jr.id %}"
+                            hx-post="{% url 'decline_join_request' jr.id %}" hx-target="#members-panel" hx-swap="outerHTML"
+                            hx-confirm="Decline {{ jr.user.email }}?"
+                            data-confirm-body="We'll email them that the request was declined."
+                            data-confirm-action="Decline" data-confirm-danger>
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-ghost btn-xs text-error">Decline</button>
+                      </form>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
       {% if invitations %}
         <div class="card bg-base-100" id="pending-invitations">
           <div class="card-body">
