@@ -1,0 +1,84 @@
+name: Security scan
+
+# Weekly Trivy scan of what's already on main. PR and publish scans only see
+# code as it changes; this catches CVEs published since, in the lockfiles, the
+# app image staging runs, and the sandbox image servers build at deploy time.
+# Findings go to the Security tab (Code scanning); a fixable HIGH/CRITICAL
+# fails the run, and GitHub emails the failure.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  security-events: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      TRIVY_USERNAME: ${{ github.actor }}
+      TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+
+      # Servers build the sandbox image themselves (.kamal/hooks/post-deploy),
+      # so build it the same way here to scan it.
+      - name: Build sandbox image
+        run: docker build --pull -t gitgrit-sandbox:scan sandbox_image
+
+      - name: Scan repository
+        id: repo
+        continue-on-error: true
+        run: scripts/trivy.sh fs --scanners vuln,secret,misconfig --format json --output trivy-repo.json .
+
+      - name: Scan app image (main)
+        id: app
+        continue-on-error: true
+        run: scripts/trivy.sh image --scanners vuln,secret --format json --output trivy-app.json ghcr.io/kfirzvi-com/gitgrit:latest
+
+      - name: Scan sandbox image
+        id: sandbox
+        continue-on-error: true
+        run: scripts/trivy.sh image --scanners vuln,secret --format json --output trivy-sandbox.json gitgrit-sandbox:scan
+
+      - name: Report
+        if: always()
+        run: |
+          for name in repo app sandbox; do
+            [ -f "trivy-$name.json" ] || continue
+            echo "::group::$name"
+            scripts/trivy.sh convert --exit-code 0 --format table "trivy-$name.json"
+            echo "::endgroup::"
+            scripts/trivy.sh convert --exit-code 0 --format sarif --output "trivy-$name.sarif" "trivy-$name.json"
+          done
+
+      - name: Upload repository scan
+        if: always() && hashFiles('trivy-repo.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-repo.sarif
+          category: trivy-repo
+
+      - name: Upload app image scan
+        if: always() && hashFiles('trivy-app.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-app.sarif
+          category: trivy-app-image
+
+      - name: Upload sandbox image scan
+        if: always() && hashFiles('trivy-sandbox.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-sandbox.sarif
+          category: trivy-sandbox-image
+
+      - name: Fail on findings
+        if: steps.repo.outcome == 'failure' || steps.app.outcome == 'failure' || steps.sandbox.outcome == 'failure'
+        run: |
+          echo "::error::Trivy found fixable HIGH/CRITICAL issues (repo: ${{ steps.repo.outcome }}, app image: ${{ steps.app.outcome }}, sandbox image: ${{ steps.sandbox.outcome }}). See the Report step."
+          exit 1

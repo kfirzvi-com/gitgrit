@@ -68,6 +68,12 @@ jobs:
         || github.event_name != 'push'
       )
     runs-on: ubuntu-latest
+    # Job-level permissions replace the workflow's, so repeat them here and add
+    # security-events for uploading the image scan to the Security tab.
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
     outputs:
       version: ${{ steps.meta.outputs.version }}
       environment: ${{ steps.env.outputs.environment }}
@@ -106,6 +112,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -118,8 +125,35 @@ jobs:
             GIT_SHA=${{ github.sha }}
             GIT_TAG=${{ github.ref_type == 'tag' && github.ref_name || '' }}
           platforms: linux/amd64
+          # Always check for a newer python:3.13-slim. A new base digest
+          # invalidates the cached layers, so the `apt-get upgrade` step
+          # actually re-runs and picks up Debian security fixes.
+          pull: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Gate: a fixable HIGH/CRITICAL CVE in the image just built fails this
+      # job, so `deploy` (staging or production) never runs. The image is
+      # already in GHCR, but nothing deploys it. To ship anyway, fix the
+      # dependency or accept the finding in .trivyignore.yaml with a reason.
+      - name: Trivy scan of the image
+        id: trivy
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ghcr.io/kfirzvi-com/gitgrit@${{ steps.build.outputs.digest }}
+        run: |
+          scripts/trivy.sh image --scanners vuln,secret --format json --output trivy-image.json "$IMAGE" || status=$?
+          scripts/trivy.sh convert --exit-code 0 --format table trivy-image.json
+          scripts/trivy.sh convert --exit-code 0 --format sarif --output trivy-image.sarif trivy-image.json
+          exit "${status:-0}"
+
+      - name: Upload image scan to the Security tab
+        if: always() && steps.trivy.outcome != 'skipped'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-app-image
 
   deploy:
     needs: [detect, publish]

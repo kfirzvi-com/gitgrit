@@ -1,0 +1,19 @@
+# Shared Trivy settings for CI (ci.yml, publish.yml, security-scan.yml) and
+# local runs via scripts/trivy.sh. Fail only on what we can act on: HIGH or
+# CRITICAL findings that already have a fixed version.
+severity:
+  - HIGH
+  - CRITICAL
+exit-code: 1
+ignorefile: .trivyignore.yaml
+vulnerability:
+  ignore-unfixed: true
+scan:
+  skip-dirs:
+    - .venv
+    - site/.venv
+    - node_modules
+    - cli/dist
+    - site/build
+    - staticfiles
+    - var
