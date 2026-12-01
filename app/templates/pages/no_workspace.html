@@ -30,14 +30,44 @@
       </ul>
       {% endif %}
     {% else %}
-      <h1 class="card-title text-2xl">No workspace yet</h1>
+      <h1 class="card-title text-2xl">Welcome to GitGrit</h1>
       <p class="text-base-content/70">
-        You're signed in as <strong>{{ user.email }}</strong>, but you aren't in
-        a workspace. Ask your team's GitGrit admin to invite you, or reply to
-        any email from us.
+        You're signed in as <strong>{{ user.email }}</strong>.
+        {% if can_create %}Start your own workspace, or join your team's.{% else %}Ask to join your team's workspace.{% endif %}
       </p>
+
+      <div class="w-full text-left mt-4 space-y-3">
+        {% if can_create %}
+        <form method="post" action="{% url 'create_own_workspace' %}"
+              class="rounded-box border border-base-300 p-4 space-y-3" data-create-workspace>
+          {% csrf_token %}
+          <h2 class="font-semibold">Create a workspace</h2>
+          <p class="text-sm text-base-content/70">You'll be its owner and can invite your team.</p>
+          <input type="text" name="name" required maxlength="255" autocomplete="organization"
+                 placeholder="Your company or team name" aria-label="Workspace name"
+                 class="input input-bordered w-full">
+          <button type="submit" class="btn btn-primary w-full">Create workspace</button>
+        </form>
+        <div class="divider text-sm text-base-content/60 my-0">or</div>
+        {% endif %}
+
+        <form method="post" action="{% url 'request_join' %}"
+              class="rounded-box border border-base-300 p-4 space-y-3" data-request-join>
+          {% csrf_token %}
+          <h2 class="font-semibold">Join an existing workspace</h2>
+          <p class="text-sm text-base-content/70">We'll ask the workspace owner to let you in.</p>
+          <input type="text" name="owner" required maxlength="320"
+                 placeholder="Owner's username or email" aria-label="Owner's username or email"
+                 class="input input-bordered w-full">
+          <textarea name="note" maxlength="1000" rows="2"
+                    placeholder="A note for them (optional)" aria-label="Note for the owner"
+                    class="textarea textarea-bordered w-full"></textarea>
+          <button type="submit" class="btn {% if can_create %}btn-outline{% else %}btn-primary{% endif %} w-full">Send request</button>
+        </form>
+      </div>
+
       <div class="card-actions mt-4">
-        <a href="{% url 'account_logout' %}" class="btn btn-ghost">Sign out</a>
+        <a href="{% url 'account_logout' %}" class="btn btn-ghost btn-sm">Sign out</a>
       </div>
     {% endif %}
     </div>
