@@ -56,6 +56,7 @@ dev = [
 [tool.poe.tasks]
 sandbox = { cmd = "docker build -t gitgrit-sandbox:latest sandbox_image/", help = "Build the sandbox Docker image" }
 dev = { cmd = "python manage.py runserver", help = "Run the development server" }
+worker = { cmd = "python manage.py procrastinate worker --queues=graph,standards,notifications", help = "Run the background worker (standard runs, dependency graph, notifications)" }
 test = { cmd = "python manage.py test", help = "Run tests" }
 migrate = { cmd = "python manage.py migrate --noinput", help = "Apply database migrations" }
 makemigrations = { cmd = "python manage.py makemigrations", help = "Create new migrations" }
