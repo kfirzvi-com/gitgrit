@@ -29,11 +29,15 @@ OAuth apps, domains or certificates.
 git clone https://github.com/kfirzvi-com/gitgrit.git
 cd gitgrit
 echo "DEBUG=True" > .env
-echo "DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}')" >> .env
 ```
 
-- `DEBUG=True` switches on local defaults: a development secret key and database password, so you don't have to generate any. Without it GitGrit refuses to start.
-- `DOCKER_HOST` points GitGrit at the Docker your `docker` command uses. Docker Desktop and OrbStack on macOS don't always provide the default socket, and without this line every standard fails with `Error while fetching server API version`.
+`DEBUG=True` switches on local defaults: a development secret key and
+database password, so you don't have to generate any. Without it GitGrit
+refuses to start.
+
+GitGrit uses the same Docker as your `docker` command, including Docker
+Desktop and OrbStack contexts on macOS. To point it elsewhere, set
+`DOCKER_HOST` in `.env`.
 
 ## 2. Install and prepare
 
