@@ -24,9 +24,11 @@ from app.application.access import (
     register_with_password,
     onboarding_form_required,
     setup_required,
+    signup_is_gated,
     setup_token_matches,
     submit_access_request,
 )
+from app.application.workspace_service import can_create_own_workspace
 from app.domain.models import AccessRequest, Tenant
 from app.presentation.auth_adapters import PENDING_USER_SESSION_KEY, _session_invitation
 from app.presentation.htmx import toast
@@ -266,4 +268,12 @@ def no_workspace(request):
     if request.tenant is not None:
         return redirect("dashboard")
     workspaces = Tenant.objects.order_by("name") if request.user.is_superuser else []
-    return render(request, "pages/no_workspace.html", {"workspaces": workspaces})
+    return render(
+        request,
+        "pages/no_workspace.html",
+        {
+            "workspaces": workspaces,
+            "self_serve": not signup_is_gated(),
+            "can_create": can_create_own_workspace(request.user),
+        },
+    )
