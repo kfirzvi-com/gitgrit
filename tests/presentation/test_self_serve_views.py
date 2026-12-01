@@ -1,10 +1,11 @@
 """The no-workspace window (create / join) and answering join requests."""
+from unittest import mock
 
 import pytest
 from django.test import TestCase, override_settings
 from model_bakery import baker
 
-from app.domain.models import Membership
+from app.domain.models import JoinRequest, Membership
 
 
 @pytest.mark.django_db
@@ -21,3 +22,20 @@ class TestNoWorkspaceWindow(TestCase):
         membership = Membership.objects.get(user=self.user)
         assert membership.role == "owner"
         assert self.client.session["active_tenant_id"] == str(membership.tenant_id)
+
+    def test_join_answer_is_the_same_whether_or_not_anyone_matched(self):
+        owner = baker.make("app.User", email="owner@example.com")
+        tenant = baker.make("app.Tenant")
+        baker.make("app.Membership", tenant=tenant, user=owner, role="owner")
+
+        with mock.patch("app.tasks.send_email.defer"):
+            hit = self.client.post("/no-workspace/join/", {"owner": "owner@example.com"}, follow=True)
+            miss = self.client.post("/no-workspace/join/", {"owner": "ghost@example.com"}, follow=True)
+
+        def flash(response):
+            return [str(m) for m in response.context["messages"]][0].replace(
+                "owner@example.com", "X"
+            ).replace("ghost@example.com", "X")
+
+        assert flash(hit) == flash(miss)
+        assert JoinRequest.objects.filter(user=self.user, tenant=tenant).exists()
