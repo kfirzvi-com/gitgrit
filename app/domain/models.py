@@ -28,6 +28,7 @@ from app.domain.scoring.commit_score_outcome import CommitScoreOutcome
 from app.domain.score_representation import ScoreDisplay
 from app.domain.usage import DayUsage, ExecutionSlice
 from app.domain.notifications import BODY_MAX, Kind, Severity, plain_reason
+from app.domain.free_plan import FREE_PLAN
 from app.domain.projects import ProjectKind, RootPath, SuggestedProject
 from app.domain.user_time_zone import UnknownTimeZone, UserTimeZone
 from app.infrastructure.model_fields import EncryptedCharField
@@ -85,6 +86,10 @@ class Tenant(models.Model):
         choices=[(d.value, d.label) for d in ScoreDisplay],
         default=ScoreDisplay.LETTERS.value,
     )
+    # Held to the free plan's limits (``app.domain.free_plan``): set for a
+    # workspace founded through self-serve signup. Ones a GitGrit admin makes,
+    # and those from before limits, have none.
+    limited = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -99,6 +104,11 @@ class Tenant(models.Model):
     def score_representation(self):
         """How this workspace reads commit scores (``ScoreDisplay``)."""
         return ScoreDisplay.of(self.score_display).representation
+
+    @property
+    def plan_limits(self):
+        """The free plan's ``PlanLimits`` for a limited workspace, else None."""
+        return FREE_PLAN if self.limited else None
 
 
 class Membership(models.Model):

@@ -693,6 +693,10 @@ def add_suggested_projects(request, pk):
         names = ", ".join(p.name for p in result.added)
         text = f"Added {names}." if len(result.added) <= 3 else f"Added {len(result.added)} projects."
         level = "success"
+        if result.refused:
+            text, level = f"{text} {result.refused}", "warning"
+    elif result.refused:
+        text, level = result.refused, "warning"
     else:
         text, level = "Nothing to add: those are projects already.", "info"
     if not request.headers.get("HX-Request"):

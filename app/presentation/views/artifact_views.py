@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
-from app.application import artifact_service
+from app.application import artifact_service, workspace_limits
 from app.domain.models import Platform, Project, Stack
 from app.domain.artifacts import DEFAULT_LIMITS, UploadRejected
 from app.presentation.htmx import toast
@@ -73,10 +73,15 @@ def add_artifact_project(request):
                 data = _archive_from(request)
         except UploadRejected as exc:
             error = str(exc)
+        project = None
         if not error:
-            project = artifact_service.create_manual_artifact_project(
-                tenant, name=form["name"], stack=form["stack"], description=form["description"]
-            )
+            try:
+                project = artifact_service.create_manual_artifact_project(
+                    tenant, name=form["name"], stack=form["stack"], description=form["description"]
+                )
+            except workspace_limits.PlanLimitReached as exc:
+                error = str(exc)
+        if project is not None:
             if data is not None:
                 try:
                     artifact_service.upload_commit(

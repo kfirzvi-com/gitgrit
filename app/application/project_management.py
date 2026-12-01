@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from app.application import stack_service
+from app.application import stack_service, workspace_limits
 from app.application.errors import NotFoundError
 from app.application.event_bus import publish
 from app.application.schedules import AttachmentSchedules
@@ -217,6 +217,7 @@ def add_project(
     ).first()
     if existing:
         raise AlreadyAdded(existing)
+    workspace_limits.check_room_for_project(tenant)
     if lifecycle not in Project.Lifecycle.values:
         raise ValueError(
             f"Unknown lifecycle {lifecycle!r}; one of: {', '.join(Project.Lifecycle.values)}."

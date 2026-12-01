@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from django.db import IntegrityError, transaction
 from django.utils.text import slugify
 
-from app.application import stack_service
+from app.application import stack_service, workspace_limits
 from app.application.commit_checks import forget_platform_lists
 from app.application.errors import NotFoundError
 from app.application.event_bus import publish
@@ -99,6 +99,7 @@ def create_artifact_project(
     ).first()
     if existing:
         return CreatedProject(existing, created=False)
+    workspace_limits.check_room_for_project(tenant)
 
     standards = list(Standard.objects.filter(tenant=tenant, pk__in=standard_ids or []))
     if len(standards) != len(set(map(str, standard_ids or []))):
