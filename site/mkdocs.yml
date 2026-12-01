@@ -87,6 +87,7 @@ nav:
     - REST API & Tokens: api/rest.md
     - ProjectContext (Standards): api/project-context.md
   - Self-Hosting:
+    - Try It Locally: self-hosting/local.md
     - Overview: self-hosting/index.md
     - Installation: self-hosting/installation.md
     - Operations: self-hosting/operations.md
