@@ -20,6 +20,7 @@ import docker
 from django.conf import settings
 
 from app.domain.standard_runner import StandardRunner
+from app.infrastructure.sandbox.docker_environment import DockerEnvironment
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ PROJECT_MOUNT_PATH = "/project"
 
 class SandboxRunner(StandardRunner):
     def __init__(self):
-        self.client = docker.from_env()
+        self.client = docker.from_env(environment=DockerEnvironment().resolve())
         self.config = settings.SANDBOX
         self._ensure_network()
 
