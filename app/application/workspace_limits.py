@@ -1,6 +1,6 @@
 """The free plan's limits on a limited workspace (``Tenant.limited``): room for
-one more project, whether new runs may start this month, and the 80% and
-100% emails.
+one more project, whether new runs may start this month, the 80% and 100%
+emails, and the nightly cleanup of results older than the plan's history.
 
 A workspace without limits passes every check. The numbers live in
 ``app.domain.free_plan``; this counts what the workspace holds and acts on
@@ -8,7 +8,7 @@ the answer.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.db.models import Sum
 from django.urls import reverse
@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from app.application.outbox import send_later
 from app.domain import workspace_roles
-from app.domain.models import Membership, Project, Tenant, WorkspaceUsageDay
+from app.domain.models import CommitCheck, Membership, Project, StandardExecution, Tenant, WorkspaceUsageDay
 from app.domain.usage import BillingMonth
 
 
@@ -99,3 +99,37 @@ def _tell_admins(tenant: Tenant, percent: int) -> None:
             "usage_path": reverse("tenant_settings") + "#section-usage",
         },
     )
+
+
+# --- History ---------------------------------------------------------------------
+
+
+def prune_history(*, now=None) -> int:
+    """Delete each limited workspace's results older than the free plan's
+    history, and return how many runs went. The newest run of every standard
+    on every project and branch is always kept, and so is each branch's
+    newest commit check, so a quiet project keeps its current results and
+    grade. Workspaces without limits keep everything."""
+    now = now or timezone.now()
+    deleted = 0
+    for tenant in Tenant.objects.filter(limited=True).only("pk", "limited"):
+        cutoff = now - timedelta(days=tenant.plan_limits.history_days)
+        deleted += _prune(tenant, cutoff)
+    return deleted
+
+
+def _prune(tenant: Tenant, cutoff) -> int:
+    runs = StandardExecution.objects.filter(project__tenant=tenant)
+    newest_runs = (
+        runs.order_by("project_id", "standard_id", "ref", "-created_at")
+        .distinct("project_id", "standard_id", "ref")
+        .values("pk")
+    )
+    _, by_model = runs.filter(created_at__lt=cutoff).exclude(pk__in=newest_runs).delete()
+
+    checks = CommitCheck.objects.filter(project__tenant=tenant)
+    newest_checks = (
+        checks.order_by("project_id", "branch", "-created_at").distinct("project_id", "branch").values("pk")
+    )
+    checks.filter(created_at__lt=cutoff, executions__isnull=True).exclude(pk__in=newest_checks).delete()
+    return by_model.get(StandardExecution._meta.label, 0)

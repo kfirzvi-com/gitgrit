@@ -1,6 +1,6 @@
 """Free plan limits on self-serve workspaces: a workspace someone founds
-through signup is held to 3 projects and 3,000 runs a month; workspaces an
-admin makes, and older ones, have no limits."""
+through signup is held to 3 projects, 3,000 runs a month and 14 days of
+history; workspaces an admin makes, and older ones, have no limits."""
 from datetime import timedelta
 from unittest import mock
 
@@ -13,7 +13,7 @@ from app.application import workspace_limits
 from app.application.artifact_service import create_artifact_project
 from app.application.standard_runs import enqueue_run
 from app.application.workspace_service import create_workspace
-from app.domain.models import StandardExecution, WorkspaceUsageDay
+from app.domain.models import CommitCheck, StandardExecution, WorkspaceUsageDay
 from tests.api.test_public_api_artifacts import ArtifactAPITestCase
 from tests.support import defer_patch
 
@@ -142,3 +142,40 @@ class TestMonthlyRuns(TestCase):
             run = run_on_branch(self.project, "main", sha="abc1234")
 
         assert run.notice == "Runs are paused: x"
+
+
+@pytest.mark.django_db
+class TestHistory(TestCase):
+    def _run(self, tenant, days_ago, standard=None, ref="main"):
+        project = getattr(self, "project", None) or baker.make("app.Project", tenant=tenant)
+        self.project = project
+        check = baker.make(CommitCheck, project=project, branch=ref)
+        run = baker.make(
+            StandardExecution, project=project, standard=standard or self.standard, ref=ref, commit_check=check
+        )
+        when = timezone.now() - timedelta(days=days_ago)
+        StandardExecution.objects.filter(pk=run.pk).update(created_at=when)
+        CommitCheck.objects.filter(pk=check.pk).update(created_at=when)
+        return run
+
+    def test_old_results_go_but_the_latest_stays(self):
+        tenant = baker.make("app.Tenant", limited=True)
+        self.standard = baker.make("app.Standard", tenant=tenant)
+        old = self._run(tenant, 30)
+        latest = self._run(tenant, 20)
+        recent_other = self._run(tenant, 2, standard=baker.make("app.Standard", tenant=tenant))
+
+        assert workspace_limits.prune_history() == 1
+
+        assert set(StandardExecution.objects.values_list("pk", flat=True)) == {latest.pk, recent_other.pk}
+        assert not CommitCheck.objects.filter(pk=old.commit_check_id).exists()
+        assert CommitCheck.objects.filter(pk=latest.commit_check_id).exists()
+
+    def test_unlimited_workspace_keeps_everything(self):
+        tenant = baker.make("app.Tenant")
+        self.standard = baker.make("app.Standard", tenant=tenant)
+        self._run(tenant, 300)
+        self._run(tenant, 200)
+
+        assert workspace_limits.prune_history() == 0
+        assert StandardExecution.objects.count() == 2
