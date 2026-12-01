@@ -1,0 +1,29 @@
+"""Getting into a workspace on your own: found one, or ask to join one.
+
+The no-workspace page offers both to a signed-in user with no workspace
+(``create_own_workspace`` only with open signup). Owners and admins answer
+join requests from the members panel in workspace settings.
+"""
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import redirect
+from django.views.decorators.http import require_POST
+
+from app.application.workspace_service import OwnWorkspaceRefused, create_own_workspace
+from app.workspace_access import ACTIVE_TENANT_KEY
+
+MAX_WORKSPACE_NAME = 255
+
+
+@login_required
+@require_POST
+def create_own_workspace_view(request):
+    name = (request.POST.get("name") or "")[:MAX_WORKSPACE_NAME]
+    try:
+        tenant = create_own_workspace(request.user, name)
+    except OwnWorkspaceRefused as e:
+        messages.error(request, str(e))
+        return redirect("no_workspace")
+    request.session[ACTIVE_TENANT_KEY] = str(tenant.id)
+    messages.success(request, f'Workspace "{tenant.name}" is ready. Connect a repository to start.')
+    return redirect("dashboard")

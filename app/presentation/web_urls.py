@@ -13,6 +13,9 @@ from app.presentation.views.invitation_views import (
     decline_invitation_in_app,
     invitation,
 )
+from app.presentation.views.join_views import (
+    create_own_workspace_view,
+)
 from app.presentation.views.staff_views import (
     access_request_list,
     access_request_tab,
@@ -200,6 +203,7 @@ urlpatterns = [
     path("tenants/settings/", TenantSettingsView.as_view(), name="tenant_settings"),
     path("tenants/delete/", delete_workspace_view, name="delete_workspace"),
     path("no-workspace/", no_workspace, name="no_workspace"),
+    path("no-workspace/create/", create_own_workspace_view, name="create_own_workspace"),
     path("tenants/invite/", invite_member, name="invite_member"),
     path(
         "tenants/invitations/<uuid:invitation_id>/resend/",

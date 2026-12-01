@@ -1,11 +1,15 @@
 """Creating and deleting workspaces (``Tenant`` in code).
 
-Workspaces are gated: only superusers create them (directly, or while
-approving an access request), and nobody gets one of their own on signup.
-Deleting one is for its owners and superusers, and is permanent.
+Superusers create workspaces (directly, or while approving an access
+request). With open signup, a signed-in user may also found one of their own:
+one workspace they own at a time (``can_create_own_workspace``); membership
+in others is unlimited. Deleting one is for its owners and superusers, and is
+permanent.
 """
 import logging
 
+from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils.text import slugify
 
@@ -39,6 +43,36 @@ def create_workspace(name: str, owner, *, by=None, role: str = workspace_roles.O
         )
     if by is not None and by != owner:
         publish(joined)
+    return tenant
+
+
+class OwnWorkspaceRefused(Exception):
+    """A user may not found a workspace of their own right now."""
+
+
+def can_create_own_workspace(user) -> bool:
+    """Open signup only, and only while ``user`` owns no workspace."""
+    return (
+        settings.SIGNUP_MODE == "open"
+        and user.is_active
+        and not Membership.objects.filter(
+            user=user, role=workspace_roles.OWNER
+        ).exists()
+    )
+
+
+def create_own_workspace(user, name: str) -> Tenant:
+    """``user`` founds a workspace and becomes its owner. The user row is
+    locked so two quick submits can't both pass the one-workspace check."""
+    name = name.strip()
+    if not name:
+        raise OwnWorkspaceRefused("Give your workspace a name.")
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().get(pk=user.pk)
+        if not can_create_own_workspace(user):
+            raise OwnWorkspaceRefused("You already own a workspace.")
+        tenant = create_workspace(name, user)
+    logger.info("self-serve: %s created workspace %s", user.email, tenant.slug)
     return tenant
 
 
