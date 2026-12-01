@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
+from app.application import join_requests
 from app.application.workspace_service import OwnWorkspaceRefused, create_own_workspace
 from app.workspace_access import ACTIVE_TENANT_KEY
 
@@ -27,3 +28,20 @@ def create_own_workspace_view(request):
     request.session[ACTIVE_TENANT_KEY] = str(tenant.id)
     messages.success(request, f'Workspace "{tenant.name}" is ready. Connect a repository to start.')
     return redirect("dashboard")
+
+
+@login_required
+@require_POST
+def request_join_view(request):
+    identifier = (request.POST.get("owner") or "").strip()
+    if not identifier:
+        messages.error(request, "Type the workspace owner's username or email.")
+        return redirect("no_workspace")
+    join_requests.request_to_join(request.user, identifier, request.POST.get("note", ""))
+    # Same answer whether or not anyone matched: see app.application.join_requests.
+    messages.success(
+        request,
+        f"Request sent. If {identifier} owns a workspace, they'll get an email, "
+        "and we'll email you when they answer.",
+    )
+    return redirect("no_workspace")

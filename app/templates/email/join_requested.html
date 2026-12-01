@@ -1,0 +1,13 @@
+{% extends "email/base.html" %}
+{% block preheader %}{{ email }} asked to join {{ workspace }}.{% endblock %}
+{% block heading %}Someone wants to join {{ workspace }}{% endblock %}
+{% block content %}
+<p><strong>{{ email }}</strong> asked to join your <strong>{{ workspace }}</strong> workspace on GitGrit.</p>
+{% if note %}
+<p class="muted" style="margin-bottom: 6px;">Their note</p>
+<div class="quote">{{ note|linebreaksbr }}</div>
+{% endif %}
+{% include "email/_button.html" with url=site_url|add:review_path label="Approve or decline" %}
+<p class="muted">Don't know them? Decline the request. They only join if you approve.</p>
+{% endblock %}
+{% block reason %}you own the {{ workspace }} workspace{% endblock %}
