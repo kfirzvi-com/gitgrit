@@ -345,6 +345,17 @@ def snapshot_workspace_usage(timestamp: int) -> int:
     return UsageMeter.snapshot_all()
 
 
+@app.periodic(cron="23 3 * * *")
+@app.task(queue="graph", name="prune_plan_history", pass_context=False)
+@fresh_db_connection
+def prune_plan_history(timestamp: int) -> int:
+    """Clear limited workspaces' results older than the free plan's history,
+    keeping every standard's latest result (``workspace_limits.prune_history``)."""
+    from app.application import workspace_limits
+
+    return workspace_limits.prune_history()
+
+
 @app.task(queue="graph", name="sync_delivery")
 @fresh_db_connection
 def sync_delivery(project_id: str) -> None:
