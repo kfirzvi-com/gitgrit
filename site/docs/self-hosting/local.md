@@ -79,8 +79,13 @@ print it:
 uv run python manage.py setup_token
 ```
 
-Enter the token, an email and a password, and click **Create admin**. Then
-name your first workspace and click **Create**.
+Enter the token, an email and a password, and click **Create admin**.
+
+![Set up GitGrit: create the admin account](../images/local/01-setup-admin.jpg){ .gg-shot .gg-shot--narrow loading=lazy }
+
+Then name your first workspace and click **Create**. You're its owner.
+
+![Create your first workspace](../images/local/02-create-workspace.jpg){ .gg-shot .gg-shot--narrow loading=lazy }
 
 ## 5. Connect your repositories
 
