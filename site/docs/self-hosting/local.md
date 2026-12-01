@@ -29,11 +29,11 @@ OAuth apps, domains or certificates.
 git clone https://github.com/kfirzvi-com/gitgrit.git
 cd gitgrit
 echo "DEBUG=True" > .env
+echo "DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}')" >> .env
 ```
 
-`DEBUG=True` switches on local defaults: a development secret key and
-database password, so you don't have to generate any. Without it GitGrit
-refuses to start.
+- `DEBUG=True` switches on local defaults: a development secret key and database password, so you don't have to generate any. Without it GitGrit refuses to start.
+- `DOCKER_HOST` points GitGrit at the Docker your `docker` command uses. Docker Desktop and OrbStack on macOS don't always provide the default socket, and without this line every standard fails with `Error while fetching server API version`.
 
 ## 2. Install and prepare
 
@@ -89,11 +89,11 @@ Then name your first workspace and click **Create**. You're its owner.
 
 ## 5. Connect your repositories
 
-1. On the dashboard, click **Connect git platform**.
-2. Pick **GitHub** or **GitLab**, paste your personal access token, and click **Add Connection**. **How to generate a token?** lists the permissions it needs.
-3. Open **Marketplace**, pick **Repository Hygiene**, and click **Install All**.
-4. Go to **Projects** → **Add Project**, pick your connection, and **Select** a repository.
-5. Under **Attach standards**, select them all, click **Attach**, then **Add Project**.
+1. Open **Marketplace**, pick **Repository Hygiene**, and click **Install All**.
+2. Go to **Dashboard** and click **Connect git platform**.
+3. Pick **GitHub** or **GitLab**, paste your personal access token, and click **Add Connection**. **How to generate a token?** lists the permissions it needs.
+4. GitGrit takes you to **Add Project** and lists your repositories. Click **Select** next to one.
+5. Under **Attach standards**, check the box in the table's header, click **Attach**, then **Add Project**.
 
 The standards start running right away. Within a minute the project page
 shows its grade, and **Results** shows what passed, what failed and why.
@@ -103,7 +103,8 @@ locally as in the cloud.
 
 !!! info "Pushes don't trigger runs locally"
     GitHub and GitLab can't reach `localhost`, so GitGrit can't register a
-    webhook on your repository (the log says so, and that's expected). To
+    webhook on your repository. It warns "Project added but webhook
+    registration failed"; that's expected locally. To
     run the standards again, open the project's **Results** tab and click
     **Run on latest commit**.
 
