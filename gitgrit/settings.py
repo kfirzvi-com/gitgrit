@@ -590,6 +590,13 @@ LOGGING = {
             "level": "INFO",
             "propagate": False,
         },
+        # GitHub Marketplace plan events: who added, changed or dropped
+        # the listing's plan.
+        "app.marketplace": {
+            "handlers": ["console_timestamped"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "procrastinate.worker": {
             "handlers": ["console_timestamped"],
             "level": "INFO",
