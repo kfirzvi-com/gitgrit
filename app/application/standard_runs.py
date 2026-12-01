@@ -24,6 +24,7 @@ from django.utils.dateparse import parse_datetime
 
 from app.application.commit_checks import forget_platform_lists
 from app.application.changed_paths import ChangedPaths
+from app.application import workspace_limits
 from app.application.event_bus import publish
 from app.application.scoring import branch_head, expected_standards, score_checks
 from app.application.standard_engine import StandardEngine, bare_ref, literal_ref
@@ -175,7 +176,8 @@ def enqueue_run(
     The rows and the job are written in one transaction, so a failed defer
     never leaves RUNNING rows nothing will finish. Returns the summary publish
     sites flash — counts, ``message`` and the queued ``executions`` — or None
-    when there was nothing to do.
+    when there was nothing to do. When a limited workspace has no runs left
+    this month nothing is queued and the summary says so (``paused``).
     """
     standards = list(standards)
     if not standards:
@@ -193,6 +195,16 @@ def enqueue_run(
 
     if not to_run and not already_running:
         return None
+    if to_run and not workspace_limits.allow_runs(project.tenant, len(to_run)):
+        # The free plan's runs for this month are used up: nothing new starts.
+        return {
+            "queued": 0,
+            "already_running": already_running,
+            "paused": True,
+            "project_id": str(project.pk),
+            "message": workspace_limits.paused_message(project.tenant),
+            "executions": [],
+        }
 
     def _ref(standard: Standard) -> str:
         if ref is not None:

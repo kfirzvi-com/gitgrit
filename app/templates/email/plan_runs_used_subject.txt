@@ -1,0 +1,1 @@
+{% if percent == 100 %}{{ workspace }} used all its GitGrit runs for this month{% else %}{{ workspace }} used {{ percent }}% of its GitGrit runs for this month{% endif %}

@@ -1,14 +1,25 @@
 """Free plan limits on self-serve workspaces: a workspace someone founds
-through signup is held to 3 projects; workspaces an admin makes, and older
-ones, have no limits."""
+through signup is held to 3 projects and 3,000 runs a month; workspaces an
+admin makes, and older ones, have no limits."""
+from datetime import timedelta
+from unittest import mock
+
 import pytest
 from django.test import TestCase
+from django.utils import timezone
 from model_bakery import baker
 
 from app.application import workspace_limits
 from app.application.artifact_service import create_artifact_project
+from app.application.standard_runs import enqueue_run
 from app.application.workspace_service import create_workspace
+from app.domain.models import StandardExecution, WorkspaceUsageDay
 from tests.api.test_public_api_artifacts import ArtifactAPITestCase
+from tests.support import defer_patch
+
+
+def _used(tenant, runs):
+    WorkspaceUsageDay.objects.create(tenant=tenant, day=timezone.now().date(), executions=runs)
 
 
 @pytest.mark.django_db
@@ -58,3 +69,76 @@ class TestProjectLimitOverTheAPI(ArtifactAPITestCase):
 
         assert response.status_code == 400
         assert "free plan allows 3 projects" in response.content.decode()
+
+
+@pytest.mark.django_db
+class TestMonthlyRuns(TestCase):
+    def setUp(self):
+        self.tenant = baker.make("app.Tenant", limited=True, name="Acme")
+        owner = baker.make("app.User", email="owner@example.com")
+        baker.make("app.Membership", tenant=self.tenant, user=owner, role="owner")
+        member = baker.make("app.User", email="m@example.com")
+        baker.make("app.Membership", tenant=self.tenant, user=member, role="member")
+        self.project = baker.make("app.Project", tenant=self.tenant)
+        self.standard = baker.make("app.Standard", tenant=self.tenant)
+
+    def test_runs_pause_at_the_limit(self):
+        _used(self.tenant, 3_000)
+
+        with defer_patch() as configure:
+            summary = enqueue_run(self.project, [self.standard])
+
+        assert summary["paused"] and summary["queued"] == 0
+        assert "Runs are paused" in summary["message"]
+        configure.assert_not_called()
+        assert not StandardExecution.objects.exists()
+
+    def test_runs_go_on_below_the_limit(self):
+        _used(self.tenant, 2_999)
+
+        with defer_patch():
+            assert enqueue_run(self.project, [self.standard])["queued"] == 1
+
+    def test_unlimited_workspace_never_pauses(self):
+        tenant = baker.make("app.Tenant")
+        project = baker.make("app.Project", tenant=tenant)
+        _used(tenant, 50_000)
+
+        with defer_patch():
+            assert enqueue_run(project, [baker.make("app.Standard", tenant=tenant)])["queued"] == 1
+
+    def test_crossing_80_percent_emails_owners_and_admins(self):
+        _used(self.tenant, 2_399)
+
+        with defer_patch(), mock.patch("app.tasks.send_email.defer") as send, \
+                self.captureOnCommitCallbacks(execute=True):
+            enqueue_run(self.project, [self.standard])
+
+        kwargs = send.call_args.kwargs
+        assert kwargs["template"] == "plan_runs_used"
+        assert kwargs["to"] == ["owner@example.com"]
+        assert kwargs["context"]["percent"] == 80
+
+    def test_no_email_below_the_line(self):
+        _used(self.tenant, 100)
+
+        with defer_patch(), mock.patch("app.tasks.send_email.defer") as send, \
+                self.captureOnCommitCallbacks(execute=True):
+            enqueue_run(self.project, [self.standard])
+
+        send.assert_not_called()
+
+    def test_last_month_does_not_count(self):
+        WorkspaceUsageDay.objects.create(
+            tenant=self.tenant, day=timezone.now().date().replace(day=1) - timedelta(days=1), executions=5_000
+        )
+        assert workspace_limits.runs_this_month(self.tenant) == 0
+
+    def test_branch_run_says_runs_are_paused(self):
+        from app.application.commit_checks import run_on_branch
+
+        paused = {"queued": 0, "already_running": 0, "paused": True, "message": "Runs are paused: x", "executions": []}
+        with mock.patch("app.application.standard_runs.enqueue_run", return_value=paused):
+            run = run_on_branch(self.project, "main", sha="abc1234")
+
+        assert run.notice == "Runs are paused: x"

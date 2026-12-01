@@ -1,0 +1,15 @@
+{% extends "email/base.html" %}
+{% block preheader %}{% if percent == 100 %}New runs are paused until {{ restart }}.{% else %}{{ workspace }} used {{ percent }}% of this month's runs.{% endif %}{% endblock %}
+{% block heading %}{% if percent == 100 %}{{ workspace }} used all its runs{% else %}{{ workspace }} used {{ percent }}% of its runs{% endif %}{% endblock %}
+{% block content %}
+{% if percent == 100 %}
+<p><strong>{{ workspace }}</strong> used all <strong>{{ limit }}</strong> standard runs of its {{ plan }} plan for this month. New runs are paused until <strong>{{ restart }}</strong>.</p>
+<p class="muted">Nothing is deleted, and existing results stay visible.</p>
+{% else %}
+<p><strong>{{ workspace }}</strong> used <strong>{{ percent }}%</strong> of the {{ limit }} standard runs of its {{ plan }} plan for this month.</p>
+<p class="muted">At 100%, new runs pause until {{ restart }}.</p>
+{% endif %}
+{% include "email/_button.html" with url=site_url|add:usage_path label="See usage" %}
+<p class="muted">Need more? Reply to this email and we'll move the workspace to a bigger plan.</p>
+{% endblock %}
+{% block reason %}you own or manage the {{ workspace }} workspace{% endblock %}

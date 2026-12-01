@@ -27,6 +27,14 @@ def samples():
             "workspace": "Apollo Systems",
             "login_path": reverse("account_login"),
         },
+        "plan_runs_used": {
+            "workspace": "Apollo Systems",
+            "plan": "Free",
+            "percent": 80,
+            "limit": "3,000",
+            "restart": "January 1",
+            "usage_path": reverse("tenant_settings") + "#section-usage",
+        },
         "workspace_invitation": {
             "workspace": "Apollo Systems",
             "role": "member",

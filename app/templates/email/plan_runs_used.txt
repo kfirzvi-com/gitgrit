@@ -1,0 +1,7 @@
+{% if percent == 100 %}{{ workspace }} used all {{ limit }} standard runs of its {{ plan }} plan for this month. New runs are paused until {{ restart }}. Nothing is deleted, and existing results stay visible.{% else %}{{ workspace }} used {{ percent }}% of the {{ limit }} standard runs of its {{ plan }} plan for this month. At 100%, new runs pause until {{ restart }}.{% endif %}
+
+See the workspace's usage: {{ site_url }}{{ usage_path }}
+
+Need more? Reply to this email and we'll move the workspace to a bigger plan.
+
+— The GitGrit team
