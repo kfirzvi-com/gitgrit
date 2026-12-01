@@ -1,0 +1,20 @@
+# Accepted Trivy findings. Every entry needs a statement saying why it
+# doesn't apply, and vulnerabilities expire so they get re-checked.
+vulnerabilities:
+  - id: GHSA-g5ff-637f-6q2m
+    statement: >-
+      LiteLLM proxy server only (internal_user_viewer reading files via
+      vertex_ai_credentials). GitGrit uses the litellm SDK and never runs the
+      proxy. The fix is in 1.95, but 1.89+ crashes the SDK without fastapi
+      (see the pin in pyproject.toml). Re-check when that pin moves.
+    expired_at: 2027-03-01
+
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - Dockerfile
+    statement: >-
+      The app image runs as root on purpose: the web and worker roles mount
+      the host's Docker socket to start sandboxes, so a non-root user would
+      need the docker group and be root-equivalent anyway. Untrusted code
+      runs in sandbox_image/, which is non-root.
