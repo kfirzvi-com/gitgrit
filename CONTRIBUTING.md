@@ -16,30 +16,9 @@ Thanks for taking the time to look at GitGrit. This document covers what you nee
 
 ## Local development
 
-Requirements: Docker, [uv](https://docs.astral.sh/uv/), Python 3.13+.
+Follow [Try It Locally](https://gitgrit.dev/self-hosting/local/) on the docs site: it clones the repo, sets `DEBUG=True` in `.env`, starts Postgres, builds the sandbox image, and runs the web app (`uv run poe dev`) and the worker (`uv run poe worker`). That page is the single source for the setup steps; keep it current when they change.
 
-```bash
-git clone https://github.com/kfirzvi-com/gitgrit.git
-cd gitgrit
-
-# Postgres
-docker compose up -d
-
-# Dependencies
-uv sync
-
-# Build the sandbox image (required before running standard execution or its tests)
-uv run poe sandbox
-
-# Database
-uv run python manage.py migrate
-uv run python manage.py seed_marketplace   # optional
-
-# Dev server
-uv run poe dev
-```
-
-Visit `http://localhost:8000`. The hosted-version setup guides at [gitgrit.dev/getting-started/](https://gitgrit.dev/getting-started/) apply locally too — the only difference is you point webhooks at your local tunnel.
+The hosted-version guides at [gitgrit.dev/getting-started/](https://gitgrit.dev/getting-started/) apply locally too. To have pushes trigger runs, expose your dev server through a tunnel and set `SITE_URL` in `.env` to the tunnel's URL.
 
 ## Running tests
 

@@ -8,6 +8,8 @@ From sign-in to your first health score in about 10 minutes.
 
 **You'll need:** a GitHub organization (or GitLab group) where you can install apps, and one or two repositories to try it on.
 
+Rather try it on your own machine first? See [Try It Locally](../self-hosting/local.md).
+
 ## 1. Request access
 
 Go to [app.gitgrit.dev](https://app.gitgrit.dev) and sign in with Google, GitHub, GitLab, or an email and password.
