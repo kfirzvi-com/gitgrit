@@ -30,6 +30,10 @@ these apply:
 If none of those apply, stay on cloud — you'll get faster releases and
 no install/upgrade overhead.
 
+!!! tip "Just evaluating?"
+    To see GitGrit work on your repositories before deciding, run it on
+    your laptop first: [Try It Locally](local.md) takes about 15 minutes.
+
 ## What you're installing
 
 A single bundle tarball produced by `scripts/build-airgap-bundle.sh` on
