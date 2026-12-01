@@ -14,9 +14,11 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.urls import reverse
 
+from app.application.event_bus import publish
 from app.application.membership_service import add_member, actor_in, roster_of
 from app.application.outbox import send_later
 from app.domain import workspace_roles
+from app.domain.events import JoinRequested
 from app.domain.models import JoinRequest, Membership, Tenant
 
 logger = logging.getLogger("app.access")
@@ -55,6 +57,7 @@ def request_to_join(user, owner_identifier: str, note: str = "") -> int:
             continue  # already waiting on this workspace
         made += 1
         _tell_owners(join_request)
+        publish(JoinRequested(tenant_id=str(tenant.pk), user_id=str(user.pk), note=note))
     logger.info("join request from %s to %s: %d workspace(s)", user.email, identifier, made)
     return made
 

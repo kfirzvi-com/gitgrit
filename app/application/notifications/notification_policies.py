@@ -16,6 +16,7 @@ from app.application.notifications.service import raise_notification
 from app.domain.score_representation import ScoreHealth
 from app.domain.events import (
     DependencyInferenceFailed,
+    JoinRequested,
     MemberJoined,
     MemberRemoved,
     MemberRoleChanged,
@@ -257,6 +258,21 @@ class MemberJoinedNotificationPolicy:
         )
 
 
+class JoinRequestedNotificationPolicy:
+    """Whenever someone asks to join the workspace, tell its owners and
+    admins: they approve or decline from Members."""
+
+    def handle(self, event: JoinRequested) -> None:
+        asker = _user(event.user_id)
+        if asker is None:
+            return
+        raise_notification(
+            Notification.join_requested(
+                tenant_id=event.tenant_id, asker=asker, note=event.note
+            )
+        )
+
+
 class MemberRemovedNotificationPolicy:
     """Whenever someone leaves or is removed from the workspace, tell the
     other admins."""
@@ -318,6 +334,7 @@ NOTIFICATION_POLICIES = (
     (ProjectCreated, ProjectAddedNotificationPolicy()),
     (ProjectDeleted, ProjectRemovedNotificationPolicy()),
     (MemberJoined, MemberJoinedNotificationPolicy()),
+    (JoinRequested, JoinRequestedNotificationPolicy()),
     (MemberRemoved, MemberRemovedNotificationPolicy()),
     (MemberRoleChanged, MemberRoleChangedNotificationPolicy()),
     (StandardSaved, StandardChangedNotificationPolicy()),
