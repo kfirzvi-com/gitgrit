@@ -11,9 +11,10 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /app
 
-# Install system dependencies for psycopg2
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev gcc && \
+# Install system dependencies for psycopg2. `apt-get upgrade` picks up Debian
+# security fixes published since the python:3.13-slim tag was last rebuilt.
+RUN apt-get update && apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends libpq-dev gcc && \
     rm -rf /var/lib/apt/lists/*
 
 # Install the EXACT versions recorded in uv.lock. `--locked` asserts the
@@ -22,7 +23,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # silently floating to a newer version (which is how litellm 1.92 and mcp 2.0
 # shipped broken images). To change versions: `uv lock` and commit uv.lock.
 COPY pyproject.toml uv.lock ./
-RUN pip install uv && uv sync --locked --no-dev
+# --no-cache keeps uv's download cache (a second copy of every package) out
+# of the image. pip is only needed to install uv, so it's removed afterwards:
+# it vendors an old setuptools that scanners flag, and nothing runs it.
+RUN pip install --no-cache-dir uv && \
+    uv sync --locked --no-dev --no-cache && \
+    pip uninstall -y pip
 
 COPY . .
 RUN SECRET_KEY=build-only python manage.py collectstatic --noinput
