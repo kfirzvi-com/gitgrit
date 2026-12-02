@@ -626,6 +626,41 @@
   outline: none;
 }
 
+/* ── Book a demo stands out ──
+   Every "Book a demo" button (header, hero, closing call to action) carries
+   .gg-demo: a calendar icon, a soft glow, and a slow ring that pulses out so
+   the eye finds it. No pulse for people who ask for less motion. */
+.gg-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  box-shadow: 0 0 22px var(--gg-primary-glow);
+  animation: gg-demo-pulse 3s ease-out infinite;
+}
+.gg-demo__icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+@keyframes gg-demo-pulse {
+  0%   { box-shadow: 0 0 22px var(--gg-primary-glow), 0 0 0 0 oklch(63% 0.158 200 / 0.55); }
+  60%  { box-shadow: 0 0 22px var(--gg-primary-glow), 0 0 0 11px oklch(63% 0.158 200 / 0); }
+  100% { box-shadow: 0 0 22px var(--gg-primary-glow), 0 0 0 0 oklch(63% 0.158 200 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gg-demo { animation: none; }
+}
+@media screen and (min-width: 76.25em) {
+  .md-header .gg-header__cta.gg-demo {
+    padding: 0.45rem 1.1rem;
+    font-size: 0.8rem;
+  }
+}
+.gg-btn.gg-demo {
+  padding: 0.85rem 1.9rem;
+  font-size: 0.95rem;
+}
+
 /* ── Mobile header ──
    Below 76.25em Material shows the menu button (the drawer holds the nav)
    and hides the logo button. There: [menu] ... [logo GitGrit] ... [demo]
