@@ -115,7 +115,7 @@
       </div>
     {% endif %}
     {# BOOK A DEMO — rightmost in the bar; opens the Cal.com booking modal (partials/cal-embed.html). #}
-    <a href="https://cal.com/gitgrit-demo/30min" data-cal-link="gitgrit-demo/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view","useSlotsViewOnSmallScreen":"true"}' class="gg-header__cta" aria-label="Book a demo"><span class="gg-header__cta-long">Book a&nbsp;</span>demo</a>
+    <a href="https://cal.com/gitgrit-demo/30min" data-cal-link="gitgrit-demo/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view","useSlotsViewOnSmallScreen":"true"}' class="gg-header__cta gg-demo" aria-label="Book a demo"><svg class="gg-demo__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span><span class="gg-header__cta-long">Book a&nbsp;</span>demo</span></a>
   </nav>
   {% if "navigation.tabs.sticky" in features %}
     {% if "navigation.tabs" in features %}
