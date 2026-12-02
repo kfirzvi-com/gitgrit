@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from app.domain.usage import Breakdown
 from app.presentation.usage_metric import UsageMetric
 
@@ -32,14 +34,25 @@ def trigger_label(trigger: str) -> str:
     return TRIGGER_LABELS.get(trigger, trigger.replace("_", " ").capitalize())
 
 
+@dataclass(frozen=True)
+class PlanRuns:
+    """The free plan's line: this month's runs out of the plan's, as text,
+    and how full it is (0-100)."""
+
+    used: str
+    limit: str
+    percent: int
+
+
 class UsageSection:
     """What workspace settings' Usage section draws from a ``UsageReport``:
     the shown month's days as bars scaled to its busiest day, the data its
     hover tooltips and day details read (``chart``), and the months to pick
     from as rows scaled to the busiest month."""
 
-    def __init__(self, report):
+    def __init__(self, report, limits=None):
         self.report = report
+        self.limits = limits  # the workspace's PlanLimits, None without limits
         self.days = report.shown.daily()
         self.max_day = max([d.executions for d in self.days] + [1])
         self.max_month = max([m.executions for m in report.months] + [1])
@@ -52,6 +65,15 @@ class UsageSection:
             (i, d, round(100 * d.executions / self.max_day), d.day > self.report.today)
             for i, d in enumerate(self.days)
         ]
+
+    @property
+    def plan_runs(self) -> PlanRuns | None:
+        """Used X of the plan's runs this month, for a workspace with limits.
+        Past months have no line: the limit is about the runs left now."""
+        if self.limits is None or not self.report.is_current:
+            return None
+        used, limit = self.report.shown.executions, self.limits.runs_per_month
+        return PlanRuns(f"{used:,}", f"{limit:,}", min(100, 100 * used // limit))
 
     @property
     def average_percent(self) -> float:
