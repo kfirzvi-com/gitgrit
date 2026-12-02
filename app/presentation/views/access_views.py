@@ -117,6 +117,10 @@ class EmailAwareLoginView(LoginView):
             return super().post(request, *args, **kwargs)
 
         users = filter_users_by_email(email)
+        if users and _wants_new_account(request):
+            return self._refuse(
+                "There's already an account with this email. Sign in instead."
+            )
         if not users:
             invited = _session_invitation(request, email)
             if invited is not None:
@@ -171,6 +175,11 @@ class EmailAwareLoginView(LoginView):
             return self._render(form)
         return sign_up_from_invitation(request, invited, email, password)
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["new_account"] = _wants_new_account(self.request)
+        return context
+
     def _refuse(self, message):
         form = EmailPasswordForm(self.request.POST)
         form.is_valid()
@@ -179,6 +188,12 @@ class EmailAwareLoginView(LoginView):
 
     def _render(self, form):
         return self.render_to_response(self.get_context_data(form=form))
+
+
+def _wants_new_account(request) -> bool:
+    """The sign-in card in its "Create a new account" form: from the button
+    (?new=1) or the form it posts (new_account=1)."""
+    return request.GET.get("new") == "1" or request.POST.get("new_account") == "1"
 
 
 # --- the pending person's page --------------------------------------------

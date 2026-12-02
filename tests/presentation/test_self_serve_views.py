@@ -120,3 +120,59 @@ class TestFeedbackChat(TestCase):
             html = self.client.post("/feedback/", {"body": "hello there"}).content.decode()
 
         assert "hello there" in html and "dev@example.com" in html
+
+
+@pytest.mark.django_db
+@override_settings(SIGNUP_MODE="open")
+class TestCreateAccountButton(TestCase):
+    def test_sign_in_page_offers_a_new_account(self):
+        html = self.client.get("/accounts/login/").content.decode()
+        assert "data-new-account" in html
+
+    def test_new_account_form(self):
+        html = self.client.get("/accounts/login/?new=1").content.decode()
+        assert "Create your GitGrit account" in html
+        assert 'name="new_account"' in html
+        assert "data-new-account" not in html
+
+    def test_new_account_signs_up_and_opens_the_welcome_window(self):
+        response = self.client.post(
+            "/accounts/login/",
+            {"login": "fresh@example.com", "password": "a-long-passphrase-1", "new_account": "1"},
+        )
+        assert response.status_code == 302
+        assert self.client.get("/dashboard/").url == "/no-workspace/"
+
+    def test_new_account_with_a_taken_email_is_refused(self):
+        user = baker.make("app.User", email="taken@example.com")
+        user.set_password("a-long-passphrase-1")
+        user.save()
+
+        response = self.client.post(
+            "/accounts/login/",
+            {"login": "taken@example.com", "password": "whatever-123456", "new_account": "1"},
+        )
+
+        assert response.status_code == 200
+        assert "already an account" in response.content.decode()
+
+
+@pytest.mark.django_db
+class TestDashboardFocusesTheChecklist(TestCase):
+    def _dashboard(self, **project):
+        owner = baker.make("app.User")
+        tenant = baker.make("app.Tenant")
+        baker.make("app.Membership", tenant=tenant, user=owner, role="owner")
+        if project:
+            baker.make("app.Project", tenant=tenant, **project)
+        self.client.force_login(owner)
+        return self.client.get("/dashboard/").content.decode()
+
+    def test_new_workspace_scrolls_to_the_checklist(self):
+        assert "data-preflight-focus" in self._dashboard()
+
+    def test_workspace_with_projects_has_no_checklist_to_scroll_to(self):
+        assert "data-preflight-focus" not in self._dashboard(name="api", webhook_id="")
+
+    def test_the_scroll_note_is_not_shown_on_the_page(self):
+        assert "bring the checklist" not in self._dashboard()
