@@ -326,7 +326,7 @@ class TenantSettingsView(LoginRequiredMixin, TemplateView):
             context.update(ai_budgets_context(tenant, context["is_admin"]))
             context["tenant"] = self.request.tenant
             context["score_displays"] = list(ScoreDisplay)
-            context["usage"] = UsageSection(UsageReport.for_workspace(tenant))
+            context["usage"] = UsageSection(UsageReport.for_workspace(tenant), tenant.plan_limits)
             if context["is_admin"]:
                 context["workspace_tokens"] = APIToken.objects.filter(
                     kind=APIToken.Kind.WORKSPACE, tenant=tenant
@@ -730,7 +730,9 @@ def workspace_usage(request):
         return redirect("dashboard")
     month = BillingMonth.parse(request.GET.get("month", ""))
     report = UsageReport.for_workspace(request.tenant, month=month)
-    return render(request, "partials/workspace_usage.html", {"usage": UsageSection(report)})
+    return render(
+        request, "partials/workspace_usage.html", {"usage": UsageSection(report, request.tenant.plan_limits)}
+    )
 
 
 def _score_display_context(tenant, is_admin) -> dict:
