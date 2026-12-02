@@ -1,0 +1,8 @@
+{{ email|default:"Someone" }} wrote in from the GitGrit chat.
+{% if workspace %}Workspace: {{ workspace }}
+{% endif %}{% if page %}Page: {{ page }}
+{% endif %}
+{{ body }}
+
+Open in admin: {{ site_url }}{{ review_path }}
+Reply to them by email{% if email %} at {{ email }}{% endif %}.

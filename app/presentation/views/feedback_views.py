@@ -2,9 +2,9 @@ import json
 
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
-from app.domain.models import FeedbackReport
+from app.application import feedback
 
 
 MAX_BODY_LEN = 4000
@@ -58,12 +58,16 @@ def submit_feedback(request):
     else:
         context = {}
 
-    tenant = getattr(request, "tenant", None)
-    FeedbackReport.objects.create(
-        user=request.user,
-        user_email=request.user.email or "",
-        tenant_slug=tenant.slug if tenant else "",
-        body=body,
-        context=context,
+    report = feedback.submit(request.user, getattr(request, "tenant", None), body, context)
+    return render(request, "partials/feedback_sent.html", {"message": report})
+
+
+@login_required
+@require_GET
+def feedback_history(request):
+    """The chat's earlier messages, loaded when the window opens."""
+    return render(
+        request,
+        "partials/feedback_history.html",
+        {"chat_messages": feedback.history(request.user)},
     )
-    return render(request, "partials/feedback_thanks.html")
