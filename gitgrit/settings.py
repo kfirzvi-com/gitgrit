@@ -390,6 +390,10 @@ SOCIALACCOUNT_PROVIDERS = {
 #                               which may consume a backslash level, and the
 #                               damage is silent — the key simply stops parsing
 #                               at the first signature.
+# Team alerts (feedback, questions) go to Basecamp through the monitoring SNS
+# topic (app.infrastructure.team_alerts). Empty: no Basecamp line, email only.
+GITGRIT_ALERTS_SNS_TOPIC_ARN = os.environ.get("GITGRIT_ALERTS_SNS_TOPIC_ARN", "")
+
 GITHUB_APP_ID = os.environ.get("GITHUB_APP_ID", "")
 GITHUB_APP_SLUG = os.environ.get("GITHUB_APP_SLUG", "")
 

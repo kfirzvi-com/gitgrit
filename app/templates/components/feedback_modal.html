@@ -1,40 +1,66 @@
+{# Feedback and questions, as a chat. One-way: messages go to the GitGrit  #}
+{# team (app.application.feedback), who answer by email.                    #}
 <button type="button"
         onclick="openFeedbackModal()"
-        aria-label="Send feedback"
+        aria-label="Ask us anything"
         class="btn btn-primary btn-circle shadow-lg fixed bottom-6 right-6 z-40 h-14 w-14">
   <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.9 9.9 0 01-4.951-1.288L3 20l1.288-4.049A7.96 7.96 0 013 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
 </button>
 
-<dialog id="feedback_modal" class="modal">
-  <div class="modal-box">
-    <h3 class="font-bold text-lg">Send feedback</h3>
-    <p class="text-sm opacity-70 mt-1">
-      Goes to the GitGrit team. We'll reply via your account email if needed.
-    </p>
-    <form hx-post="{% url 'submit_feedback' %}"
-          hx-target="#feedback-result"
-          hx-swap="innerHTML"
-          hx-on::after-request="if (event.detail.successful) { this.reset(); setTimeout(() => document.getElementById('feedback_modal').close(), 1200); }"
-          class="mt-4 space-y-3">
-      <textarea name="body" required maxlength="4000" rows="5"
-                class="textarea textarea-bordered w-full"
-                placeholder="What's on your mind? Bugs, ideas, questions — all welcome."></textarea>
-
-      <input type="hidden" name="context" id="feedback_context">
-
-      <div id="feedback-result"></div>
-
-      <div class="modal-action">
-        <button type="button" class="btn btn-ghost btn-sm"
-                onclick="document.getElementById('feedback_modal').close()">Cancel</button>
-        <button type="submit" class="btn btn-primary btn-sm">Send</button>
+<dialog id="feedback_modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="feedback-title">
+  <div class="modal-box p-0 flex flex-col h-[34rem] max-h-[85vh]">
+    <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-base-300">
+      <div>
+        <h3 id="feedback-title" class="font-bold">Ask the GitGrit team</h3>
+        <p class="text-xs opacity-70">Questions, bugs, ideas. We answer by email.</p>
       </div>
+      <button type="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Close"
+              onclick="document.getElementById('feedback_modal').close()">✕</button>
+    </div>
+
+    <div id="feedback-thread" class="flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
+      <div class="chat chat-start">
+        <div class="chat-bubble">Hi{% if user.first_name %} {{ user.first_name }}{% endif %}! What can we help with? Ask anything.</div>
+      </div>
+      <div id="feedback-history"
+           hx-get="{% url 'feedback_history' %}"
+           hx-trigger="feedback-open from:body"
+           hx-swap="innerHTML"
+           hx-on::after-swap="scrollFeedbackThread()"></div>
+      {# htmx 2 fires before-swap on the swap target, so the form's 400 (a red box) is redirected here. #}
+      <div id="feedback-new"
+           hx-on::before-swap="if (event.detail.xhr.status === 400) { event.detail.shouldSwap = true; event.detail.isError = false; event.detail.target = document.getElementById('feedback-error'); event.detail.swapOverride = 'innerHTML'; }"></div>
+    </div>
+
+    <form hx-post="{% url 'submit_feedback' %}"
+          hx-target="#feedback-new"
+          hx-swap="beforeend"
+          hx-on::before-request="document.getElementById('feedback-error').innerHTML = ''"
+          hx-on::after-request="if (event.detail.xhr.status < 300) { this.reset(); scrollFeedbackThread(); }"
+          class="border-t border-base-300 p-3 space-y-2">
+      <div id="feedback-error"></div>
+      <input type="hidden" name="context" id="feedback_context">
+      <div class="flex items-end gap-2">
+        <textarea name="body" required maxlength="4000" rows="2"
+                  aria-label="Your message"
+                  class="textarea textarea-bordered flex-1 resize-none"
+                  placeholder="Type your question…"
+                  onkeydown="if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); this.form.requestSubmit(); }"></textarea>
+        <button type="submit" class="btn btn-primary" aria-label="Send">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <p class="text-xs opacity-60">Enter sends, Shift+Enter for a new line.</p>
     </form>
   </div>
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
 
 <script>
+  window.scrollFeedbackThread = function () {
+    const thread = document.getElementById('feedback-thread');
+    if (thread) thread.scrollTop = thread.scrollHeight;
+  };
   window.openFeedbackModal = function () {
     const ctx = document.getElementById('feedback_context');
     if (ctx) {
@@ -47,9 +73,15 @@
         ts: new Date().toISOString(),
       });
     }
-    const result = document.getElementById('feedback-result');
-    if (result) result.innerHTML = '';
+    // Messages sent in this window are in the history now: load it fresh.
+    const fresh = document.getElementById('feedback-new');
+    if (fresh) fresh.innerHTML = '';
+    const error = document.getElementById('feedback-error');
+    if (error) error.innerHTML = '';
     const modal = document.getElementById('feedback_modal');
     if (modal) modal.showModal();
+    htmx.trigger(document.body, 'feedback-open');
+    const box = modal && modal.querySelector('textarea[name="body"]');
+    if (box) box.focus();
   };
 </script>

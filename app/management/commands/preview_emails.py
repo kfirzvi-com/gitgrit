@@ -38,6 +38,13 @@ def samples():
             "approved": True,
             "login_path": reverse("account_login"),
         },
+        "feedback_received": {
+            "email": "grace@example.test",
+            "workspace": "apollo-systems",
+            "body": "How do I run a standard on only one branch?",
+            "page": f"{site}/dashboard/",
+            "review_path": "/admin/app/feedbackreport/",
+        },
         "plan_runs_used": {
             "workspace": "Apollo Systems",
             "plan": "Free",

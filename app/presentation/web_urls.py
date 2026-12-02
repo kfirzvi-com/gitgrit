@@ -117,7 +117,7 @@ from app.presentation.views.github_app_views import (
     github_app_install_new,
 )
 from app.presentation.views.badge_views import project_badge
-from app.presentation.views.feedback_views import submit_feedback
+from app.presentation.views.feedback_views import feedback_history, submit_feedback
 from app.presentation.views.profile_views import (
     ProfileView,
     disconnect_social,
@@ -443,6 +443,7 @@ urlpatterns = [
     path("badge/<uuid:pk>.svg", project_badge, name="project_badge"),
     # Feedback
     path("feedback/", submit_feedback, name="submit_feedback"),
+    path("feedback/history/", feedback_history, name="feedback_history"),
     # Marketplace
     path("marketplace/", MarketplaceBrowseView.as_view(), name="marketplace_browse"),
     path("marketplace/bulk/", bulk_install_marketplace, name="bulk_install_marketplace"),
