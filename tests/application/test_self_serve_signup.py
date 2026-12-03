@@ -1,4 +1,4 @@
-"""Open signup: a new user founds their own workspace or asks to join one,
+"""Self-serve: a new user founds their own workspace or asks to join one,
 and the GitGrit team hears about every chat message.
 
 - One workspace of their own per user; membership elsewhere is unlimited.
@@ -34,7 +34,6 @@ def _workspace_owned_by(owner, name="Acme"):
 
 
 @pytest.mark.django_db
-@override_settings(SIGNUP_MODE="open")
 class TestOwnWorkspace(TestCase):
     def test_new_user_creates_one_and_owns_it(self):
         user = baker.make("app.User", email="ada@example.com")
@@ -64,8 +63,8 @@ class TestOwnWorkspace(TestCase):
             create_own_workspace(baker.make("app.User"), "   ")
 
     @override_settings(SIGNUP_MODE="onboarding")
-    def test_not_offered_when_signup_is_gated(self):
-        assert not can_create_own_workspace(baker.make("app.User"))
+    def test_offered_whatever_the_signup_mode(self):
+        assert can_create_own_workspace(baker.make("app.User"))
 
 
 @pytest.mark.django_db
