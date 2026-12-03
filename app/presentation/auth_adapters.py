@@ -82,9 +82,11 @@ class AccountAdapter(DefaultAccountAdapter):
 
     def get_email_verification_redirect_url(self, email_address):
         """Following the confirmation link proves who they are, as a provider
-        sign-in would: show them their access request."""
+        sign-in would: show them their access request while it is still
+        open; once it is approved (the confirmed email lets them in), they
+        sign in."""
         user = email_address.user
-        if not user.is_active and AccessRequest.objects.filter(user=user).exists():
+        if AccessRequest.objects.filter(user=user, status=AccessRequest.Status.PENDING).exists():
             self.request.session[PENDING_USER_SESSION_KEY] = str(user.pk)
             return reverse("access_request_status")
         return super().get_email_verification_redirect_url(email_address)

@@ -10,7 +10,7 @@
       <h1 class="card-title text-2xl">Check your inbox</h1>
       <p class="text-base-content/70">
         We sent a link to <strong>{{ access_request.user.email }}</strong>. Open it to
-        confirm the address is yours; then your request goes to the GitGrit team.
+        confirm the address is yours, then sign in.
       </p>
       <p class="text-sm text-base-content/60">The link works for {{ confirm_days }} days. Nothing there? Check your spam folder, or:</p>
       <form method="post" action="{% url 'resend_confirmation' %}" hx-post="{% url 'resend_confirmation' %}" hx-swap="none">
