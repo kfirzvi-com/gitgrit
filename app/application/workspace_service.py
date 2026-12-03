@@ -1,14 +1,13 @@
 """Creating and deleting workspaces (``Tenant`` in code).
 
 Superusers create workspaces (directly, or while approving an access
-request). With open signup, a signed-in user may also found one of their own:
+request). A signed-in user may also found one of their own:
 one workspace they own at a time (``can_create_own_workspace``); membership
 in others is unlimited. Deleting one is for its owners and superusers, and is
 permanent.
 """
 import logging
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils.text import slugify
@@ -54,10 +53,9 @@ class OwnWorkspaceRefused(Exception):
 
 
 def can_create_own_workspace(user) -> bool:
-    """Open signup only, and only while ``user`` owns no workspace."""
+    """Only while ``user`` owns no workspace."""
     return (
-        settings.SIGNUP_MODE == "open"
-        and user.is_active
+        user.is_active
         and not Membership.objects.filter(
             user=user, role=workspace_roles.OWNER
         ).exists()

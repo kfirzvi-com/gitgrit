@@ -63,5 +63,4 @@ login form when the login view renders it, absent on the home page.
   <div class="divider text-sm text-base-content/60 my-2">New to GitGrit?</div>
   <a href="{% url 'account_login' %}?new=1" class="btn btn-outline btn-secondary w-full" data-new-account>Create a new account</a>
   {% endif %}
-  {% if signup_gated %}<p class="text-xs text-base-content/60 mt-2">New accounts ask us for access first.</p>{% endif %}
 {% endif %}
