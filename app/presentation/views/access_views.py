@@ -28,10 +28,14 @@ from app.application.access import (
     setup_token_matches,
     submit_access_request,
 )
-from app.application.new_accounts import EmailTaken
+from app.application.new_accounts import EmailTaken, signup_marker, waiting_account
 from app.application.workspace_service import can_create_own_workspace
 from app.domain.models import AccessRequest, Tenant
-from app.presentation.auth_adapters import PENDING_USER_SESSION_KEY, _session_invitation
+from app.presentation.auth_adapters import (
+    PENDING_USER_SESSION_KEY,
+    SIGNUP_MARKER_SESSION_KEY,
+    _session_invitation,
+)
 from app.presentation.htmx import toast
 from app.presentation.views.invitation_views import sign_up_from_invitation
 
@@ -121,9 +125,13 @@ class EmailAwareLoginView(LoginView):
             return super().post(request, *args, **kwargs)
 
         users = filter_users_by_email(email)
-        if users and _wants_new_account(request):
+        # An account still waiting for its link owns nothing yet: typing its
+        # address signs up again (new password, new link), so no one can
+        # squat on someone else's address.
+        waiting = waiting_account(users) is not None
+        if users and not waiting and _wants_new_account(request):
             return self._refuse(EMAIL_TAKEN_MESSAGE)
-        if not users:
+        if not users or waiting:
             invited = _session_invitation(request, email)
             if invited is not None:
                 return self._sign_up_invited(request, invited, email, password)
@@ -159,6 +167,7 @@ class EmailAwareLoginView(LoginView):
         if not user.is_active:
             _send_confirmation(request, user, signup=True)
             request.session[PENDING_USER_SESSION_KEY] = str(user.pk)
+            request.session[SIGNUP_MARKER_SESSION_KEY] = signup_marker(user)
             return redirect("access_request_status")
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         messages.success(request, "Welcome to GitGrit.")
