@@ -1,7 +1,7 @@
 """Getting into a workspace on your own: found one, or ask to join one.
 
 The no-workspace page offers both to a signed-in user with no workspace
-(``create_own_workspace`` only with open signup). Owners and admins answer
+(one owned workspace each: ``create_own_workspace``). Owners and admins answer
 join requests from the members panel in workspace settings.
 """
 from django.contrib import messages
