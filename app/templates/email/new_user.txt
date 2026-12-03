@@ -1,0 +1,9 @@
+{{ email }} just signed up to GitGrit.
+
+Email: {{ email }}
+{% if username %}User name: {{ username }}
+{% endif %}{% if name %}Name: {{ name }}
+{% endif %}{% if not active %}
+They still have to confirm their email address before they can sign in.
+{% endif %}
+See the user: {{ site_url }}{{ user_path }}

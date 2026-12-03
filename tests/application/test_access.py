@@ -128,10 +128,10 @@ class TestEmailConfirmation(TestCase):
         return defer
 
     @override_settings(SIGNUP_MODE="approval")
-    def test_unconfirmed_is_silent_and_out_of_the_count(self):
+    def test_unconfirmed_only_tells_superusers_and_is_out_of_the_count(self):
         user, defer = self._sign_up()
 
-        defer.assert_not_called()
+        assert [c.kwargs["template"] for c in defer.call_args_list] == ["new_user"]
         assert not AccessRequest.objects.get(user=user).is_email_confirmed
         assert access.pending_access_request_count() == 0
 
@@ -261,22 +261,74 @@ class TestReview(TestCase):
 class TestMailer(TestCase):
     def test_renders_subject_and_body(self):
         send_templated(
-            "access_requested",
+            "new_user",
             ["boss@example.com"],
             {
                 "email": "new@example.com",
-                "answers": {"company": "Acme", "goals": "Enforce CI"},
-                "review_path": "/staff/access-requests/",
+                "username": "newbie",
+                "name": "New Person",
+                "active": False,
+                "user_path": "/admin/app/user/7/change/",
             },
         )
 
         [message] = mail.outbox
-        assert message.subject == "GitGrit access request from new@example.com"
+        assert message.subject == "New GitGrit user: new@example.com"
         assert message.to == ["boss@example.com"]
-        assert "Company: Acme" in message.body
-        assert "Enforce CI" in message.body
-        assert "https://gitgrit.example/staff/access-requests/" in message.body
+        assert "new@example.com just signed up" in message.body
+        assert "User name: newbie" in message.body
+        assert "Name: New Person" in message.body
+        assert "password" not in message.body.lower()
+        assert "confirm their email address" in message.body
+        assert "https://gitgrit.example/admin/app/user/7/change/" in message.body
 
     def test_no_recipients_sends_nothing(self):
         send_templated("access_approved", [], {"login_path": "/accounts/login/"})
         assert mail.outbox == []
+
+
+@pytest.mark.django_db
+class TestNewUserEmail(TestCase):
+    """Superusers hear about every new user, however it was created."""
+
+    def _new_user_emails(self, defer):
+        return [c.kwargs for c in defer.call_args_list if c.kwargs["template"] == "new_user"]
+
+    def test_every_superuser_is_emailed(self):
+        baker.make("app.User", is_superuser=True, email="boss@example.com")
+        baker.make("app.User", is_superuser=True, email="")
+        baker.make("app.User", is_superuser=True, is_active=False, email="gone@example.com")
+
+        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
+            user = baker.make(
+                "app.User",
+                email="new@example.com",
+                username="newbie",
+                first_name="New",
+                last_name="Person",
+                is_active=True,
+            )
+
+        [email] = self._new_user_emails(defer)
+        assert email["to"] == ["boss@example.com"]
+        assert email["context"]["email"] == "new@example.com"
+        assert email["context"]["username"] == "newbie"
+        assert email["context"]["name"] == "New Person"
+        assert email["context"]["active"] is True
+        assert email["context"]["user_path"] == f"/admin/app/user/{user.pk}/change/"
+
+    def test_the_first_admin_does_not_email_themselves(self):
+        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
+            access.create_first_admin("first@example.com", "a-long-passphrase")
+
+        assert self._new_user_emails(defer) == []
+
+    def test_saving_an_existing_user_sends_nothing(self):
+        baker.make("app.User", is_superuser=True, email="boss@example.com")
+        user = baker.make("app.User", email="old@example.com")
+
+        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
+            user.first_name = "Old"
+            user.save()
+
+        assert self._new_user_emails(defer) == []

@@ -2,10 +2,10 @@ from allauth.account.signals import email_confirmed
 from django.contrib.auth.signals import user_logged_in
 from django.db.models import QuerySet
 from django.db import transaction
-from django.db.models.signals import post_delete, pre_delete, pre_save
+from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 
 from app.application import superuser_service
-from app.application.access import confirm_access_request_email
+from app.application.access import confirm_access_request_email, tell_superusers_about_new_user
 from app.application.membership_service import roster_of
 from app.domain.models import ArtifactCommit, Membership, Tenant, User
 from app.infrastructure import upload_storage
@@ -88,6 +88,16 @@ pre_delete.connect(guard_last_owner_delete, sender=Membership, dispatch_uid="mem
 pre_save.connect(guard_last_owner_save, sender=Membership, dispatch_uid="membership_last_owner_save")
 pre_save.connect(guard_last_superuser_save, sender=User, dispatch_uid="user_last_superuser_save")
 pre_delete.connect(guard_last_superuser_delete, sender=User, dispatch_uid="user_last_superuser_delete")
+
+
+def new_user_created(sender, instance, created, raw=False, **kwargs):
+    """Every way a user is created ends in this save, so superusers hear
+    about all of them from here."""
+    if created and not raw:
+        tell_superusers_about_new_user(instance)
+
+
+post_save.connect(new_user_created, sender=User, dispatch_uid="user_new_user_email")
 
 
 # --- allauth --------------------------------------------------------------------

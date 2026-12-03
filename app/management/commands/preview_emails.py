@@ -12,15 +12,12 @@ def samples():
     """One sample context per email. Add yours when you add an email."""
     site = settings.SITE_URL.rstrip("/")
     return {
-        "access_requested": {
+        "new_user": {
             "email": "margaret@example.test",
-            "answers": {
-                "name": "Margaret Hamilton",
-                "company": "Apollo Systems",
-                "role": "Platform lead",
-                "goals": "Enforce branch protection and CI checks across our 40 repositories.",
-            },
-            "review_path": reverse("admin_dashboard") + "#section-access-requests",
+            "username": "mhamilton",
+            "name": "Margaret Hamilton",
+            "active": False,
+            "user_path": reverse("admin:app_user_change", args=[1]),
         },
         "access_approved": {
             "name": "Margaret Hamilton",

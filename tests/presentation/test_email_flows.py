@@ -56,13 +56,15 @@ class TestConfirmEmail(TestCase):
             )
         return outbox
 
-    def test_sign_up_sends_the_confirmation_link_only(self):
+    def test_sign_up_sends_the_link_and_tells_superusers(self):
         outbox = self._sign_up()
 
         to, context = outbox.only("email_confirmation_signup")
         assert to == ["new@example.com"]
         assert context["activate_url"].startswith("http://testserver/accounts/confirm-email/")
-        assert "access_requested" not in [t for t, _, _ in outbox.sent]
+        to, context = outbox.only("new_user")
+        assert to == ["boss@example.com"]
+        assert context["email"] == "new@example.com" and context["active"] is False
 
     def test_unconfirmed_requests_dont_reach_superusers(self):
         self._sign_up()
@@ -86,7 +88,7 @@ class TestConfirmEmail(TestCase):
 
         assert AccessRequest.objects.get(user__email="new@example.com").is_email_confirmed
         assert User.objects.get(email="new@example.com").is_active
-        assert "access_requested" not in [t for t, _, _ in outbox.sent]  # no admin asked
+        assert "new_user" not in [t for t, _, _ in outbox.sent]  # told once, at signup
         # They sign in and start their own workspace.
         signed_in = self.client.post(
             response.headers["Location"],

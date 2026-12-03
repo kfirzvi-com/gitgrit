@@ -238,3 +238,29 @@ def _let_in_if_ready(access_request: AccessRequest) -> None:
     access_request.user.save(update_fields=["is_active"])
     access_request.save(update_fields=["status", "reviewed_by", "reviewed_at"])
     logger.info("access request %s: %s is in", access_request.pk, access_request.user.email)
+
+# --- new users -------------------------------------------------------------
+
+
+def tell_superusers_about_new_user(user) -> None:
+    """Email every superuser that ``user`` was just created, whatever the
+    way in (email + password, a provider, an invitation). The new user is
+    left out, so the first admin of a fresh deployment gets nothing."""
+    superusers = list(
+        get_user_model()
+        .objects.filter(is_superuser=True, is_active=True)
+        .exclude(email="")
+        .exclude(pk=user.pk)
+        .values_list("email", flat=True)
+    )
+    send_later(
+        "new_user",
+        superusers,
+        {
+            "email": user.email,
+            "username": user.username,
+            "name": user.get_full_name(),
+            "active": user.is_active,
+            "user_path": reverse("admin:app_user_change", args=[user.pk]),
+        },
+    )
