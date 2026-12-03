@@ -27,6 +27,17 @@ def samples():
             "workspace": "Apollo Systems",
             "login_path": reverse("account_login"),
         },
+        "join_requested": {
+            "email": "grace@example.test",
+            "workspace": "Apollo Systems",
+            "note": "I'm on the platform team, Margaret asked me to join.",
+            "review_path": reverse("tenant_settings") + "#section-members",
+        },
+        "join_answered": {
+            "workspace": "Apollo Systems",
+            "approved": True,
+            "login_path": reverse("account_login"),
+        },
         "plan_runs_used": {
             "workspace": "Apollo Systems",
             "plan": "Free",

@@ -5,14 +5,14 @@ from datetime import timedelta
 from unittest import mock
 
 import pytest
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from model_bakery import baker
 
 from app.application import workspace_limits
 from app.application.artifact_service import create_artifact_project
 from app.application.standard_runs import enqueue_run
-from app.application.workspace_service import create_workspace
+from app.application.workspace_service import create_own_workspace, create_workspace
 from app.domain.models import CommitCheck, StandardExecution, WorkspaceUsageDay
 from tests.api.test_public_api_artifacts import ArtifactAPITestCase
 from tests.support import defer_patch
@@ -24,6 +24,10 @@ def _used(tenant, runs):
 
 @pytest.mark.django_db
 class TestWhoIsLimited(TestCase):
+    @override_settings(SIGNUP_MODE="open")
+    def test_self_serve_workspace_is_limited(self):
+        assert create_own_workspace(baker.make("app.User"), "Acme").limited
+
     def test_a_limited_workspace_is_limited(self):
         assert create_workspace("Acme", baker.make("app.User"), limited=True).limited
 

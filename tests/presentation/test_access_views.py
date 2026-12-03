@@ -95,7 +95,7 @@ class TestSignupAdapters(TestCase):
                 self.assertTemplateUsed(response, "account/signup_closed.html")
 
     @override_settings(SIGNUP_MODE="approval")
-    def test_gated_provider_signup_makes_an_inactive_user_with_a_request(self):
+    def test_gated_provider_signup_is_in_at_once(self):
         adapter = SocialAccountAdapter()
         request = _request_with_session()
         assert adapter.is_open_for_signup(request, None)
@@ -108,7 +108,9 @@ class TestSignupAdapters(TestCase):
         with mock.patch("app.tasks.send_email.defer"):
             adapter.save_user(request, sociallogin)
 
-        assert AccessRequest.objects.get(user=user).is_pending
+        # The provider proved the address: no one has to approve them.
+        assert user.is_active
+        assert AccessRequest.objects.get(user=user).status == AccessRequest.Status.APPROVED
 
     @override_settings(SIGNUP_MODE="open")
     def test_open_provider_signup_is_active_without_a_request(self):
@@ -163,7 +165,7 @@ class TestAccessRequestStatus(TestCase):
         assert response.headers["Location"] == reverse("account_login")
 
     @override_settings(SIGNUP_MODE="onboarding")
-    def test_onboarding_asks_for_the_form_then_shows_pending(self):
+    def test_onboarding_asks_for_the_form_then_lets_them_in(self):
         self._identify()
         assert b"Tell us about you" in self.client.get(self.url).content
 
@@ -176,7 +178,10 @@ class TestAccessRequestStatus(TestCase):
         assert response.headers["Location"] == self.url
         self.access_request.refresh_from_db()
         assert self.access_request.answers["company"] == "Acme"
-        assert b"on the list" in self.client.get(self.url).content
+        # No one approves it: they are in, and sign in.
+        self.user.refresh_from_db()
+        assert self.user.is_active
+        assert self.client.get(self.url).headers["Location"] == reverse("account_login")
 
     @override_settings(SIGNUP_MODE="approval")
     def test_approval_mode_skips_the_form(self):
