@@ -26,6 +26,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.application.membership_service import add_member
+from app.application.new_accounts import claim_address, sign_up_over
 from app.application.outbox import send_later
 from app.application.workspace_service import create_workspace
 from app.domain.models import AccessRequest, Tenant
@@ -113,11 +114,19 @@ def register_with_password(email: str, password: str):
     the request stays out of superusers' sight until they follow the
     confirmation link (``confirm_access_request_email``). The caller sends that
     link; it needs the request to build it.
+
+    An account with the address that is still waiting for its link is signed
+    up over: it takes this password, and the caller sends a new link. Raises
+    ``EmailTaken`` when a real account has the address.
     """
     from allauth.account.adapter import get_adapter
     from allauth.account.models import EmailAddress
 
     with transaction.atomic():
+        waiting = claim_address(email)
+        if waiting is not None:
+            sign_up_over(waiting, password)
+            return waiting
         user = get_user_model()(email=email, is_active=not signup_is_gated())
         get_adapter().populate_username(None, user)
         user.set_password(password)

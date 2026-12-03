@@ -94,8 +94,8 @@ pre_delete.connect(guard_last_superuser_delete, sender=User, dispatch_uid="user_
 
 
 def access_request_email_confirmed(sender, request, email_address, **kwargs):
-    """A pending sign-up followed their confirmation link: their access
-    request can now reach superusers."""
+    """A pending sign-up followed their confirmation link: that lets them
+    in (``confirm_access_request_email``)."""
     confirm_access_request_email(email_address.user)
 
 

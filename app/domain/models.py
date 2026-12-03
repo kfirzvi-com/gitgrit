@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Lower
 from django.urls import reverse
 from django.utils import timezone
 
@@ -63,6 +64,16 @@ class User(AbstractUser):
 
     class Meta:
         db_table = "users"
+        constraints = [
+            # One account per email address, in any casing
+            # (app.application.new_accounts). Accounts without one are exempt.
+            models.UniqueConstraint(
+                Lower("email"),
+                name="users_email_ci_unique",
+                condition=~models.Q(email=""),
+                violation_error_message="There's already an account with this email.",
+            ),
+        ]
 
     @property
     def user_time_zone(self) -> UserTimeZone:
