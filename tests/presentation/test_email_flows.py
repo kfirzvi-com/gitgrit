@@ -74,7 +74,7 @@ class TestConfirmEmail(TestCase):
         approve = reverse("approve_access_request", args=[request.pk])
         assert self.client.post(approve, {"workspace_name": "Acme", "role": "owner"}).status_code == 404
 
-    def test_following_the_link_confirms_and_tells_superusers(self):
+    def test_following_the_link_lets_them_in(self):
         _, context = self._sign_up().only("email_confirmation_signup")
         confirm_url = context["activate_url"].replace("http://testserver", "")
         self.client.cookies.clear()  # e.g. opened on their phone
@@ -84,10 +84,15 @@ class TestConfirmEmail(TestCase):
         with _Outbox(self) as outbox:
             response = self.client.post(confirm_url)
 
-        assert response.headers["Location"] == reverse("access_request_status")
         assert AccessRequest.objects.get(user__email="new@example.com").is_email_confirmed
-        assert outbox.only("access_requested")[0] == ["boss@example.com"]
-        assert b"on the list" in self.client.get(reverse("access_request_status")).content
+        assert User.objects.get(email="new@example.com").is_active
+        assert "access_requested" not in [t for t, _, _ in outbox.sent]  # no admin asked
+        # They sign in and start their own workspace.
+        signed_in = self.client.post(
+            response.headers["Location"],
+            {"login": "new@example.com", "password": "a-long-passphrase"},
+        )
+        assert self.client.get(signed_in.headers["Location"]).headers["Location"] == reverse("no_workspace")
 
     def test_status_page_waits_for_the_link_and_resends_it(self):
         self._sign_up()

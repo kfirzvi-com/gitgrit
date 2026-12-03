@@ -85,37 +85,29 @@ class TestRegisterWithPassword(TestCase):
 @pytest.mark.django_db
 class TestOpenAccessRequest(TestCase):
     @override_settings(SIGNUP_MODE="approval")
-    def test_approval_mode_emails_superusers_at_once(self):
+    def test_a_confirmed_address_is_in_without_anyone_approving(self):
         baker.make("app.User", is_superuser=True, email="boss@example.com")
-        baker.make("app.User", is_superuser=True, is_active=False, email="gone@example.com")
         user = baker.make("app.User", is_active=False, email="new@example.com")
 
         with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
-            access.open_access_request(user)
+            access_request = access.open_access_request(user)
 
-        defer.assert_called_once()
-        kwargs = defer.call_args.kwargs
-        assert kwargs["template"] == "access_requested"
-        assert kwargs["to"] == ["boss@example.com"]
-        assert kwargs["context"]["email"] == "new@example.com"
+        user.refresh_from_db()
+        assert user.is_active
+        assert access_request.status == AccessRequest.Status.APPROVED
+        assert access_request.reviewed_by is None
+        defer.assert_not_called()  # no superuser is asked
 
     @override_settings(SIGNUP_MODE="onboarding")
-    def test_onboarding_mode_waits_for_the_form(self):
-        baker.make("app.User", is_superuser=True, email="boss@example.com")
+    def test_onboarding_mode_does_not_wait_for_the_form(self):
         user = baker.make("app.User", is_active=False)
 
-        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
+        with _send_email_patch(), self.captureOnCommitCallbacks(execute=True):
             access_request = access.open_access_request(user)
-        defer.assert_not_called()
 
-        answers = {"name": "Ada", "company": "Acme", "role": "SRE", "goals": "CI"}
-        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
-            access.submit_access_request(access_request, answers)
-
-        access_request.refresh_from_db()
-        assert access_request.answers == answers
-        assert access_request.is_submitted
-        assert defer.call_args.kwargs["context"]["answers"] == answers
+        user.refresh_from_db()
+        assert user.is_active
+        assert access_request.status == AccessRequest.Status.APPROVED
 
 
 @pytest.mark.django_db
@@ -144,31 +136,33 @@ class TestEmailConfirmation(TestCase):
         assert access.pending_access_request_count() == 0
 
     @override_settings(SIGNUP_MODE="approval")
-    def test_confirming_tells_superusers_once(self):
+    def test_confirming_lets_them_in(self):
         user, _ = self._sign_up()
 
-        defer = self._confirm(user)
-        assert defer.call_args.kwargs["to"] == ["boss@example.com"]
-        assert access.pending_access_request_count() == 1
+        self._confirm(user).assert_not_called()  # no superuser is asked
+
+        user.refresh_from_db()
+        assert user.is_active
+        assert AccessRequest.objects.get(user=user).status == AccessRequest.Status.APPROVED
+        assert access.pending_access_request_count() == 0
         self._confirm(user).assert_not_called()
 
     @override_settings(SIGNUP_MODE="onboarding")
-    def test_with_the_form_on_they_hear_once_the_form_is_in(self):
+    def test_with_the_form_on_confirming_still_lets_them_in(self):
         user, _ = self._sign_up()
-        self._confirm(user).assert_not_called()
+        self._confirm(user)
 
-        request = AccessRequest.objects.get(user=user)
-        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
-            access.submit_access_request(request, {"name": "Ada"})
-        defer.assert_called_once()
+        user.refresh_from_db()
+        assert user.is_active
 
     @override_settings(SIGNUP_MODE="approval")
-    def test_a_provider_signup_is_confirmed_from_the_start(self):
+    def test_a_provider_signup_is_confirmed_and_in_from_the_start(self):
         user = baker.make("app.User", is_active=False)
         with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
             request = access.open_access_request(user)
         assert request.is_email_confirmed
-        defer.assert_called_once()
+        assert user.is_active
+        defer.assert_not_called()
 
 
 @pytest.mark.django_db

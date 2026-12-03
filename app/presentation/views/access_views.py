@@ -226,7 +226,7 @@ def access_request_status(request):
     until approved. Not behind login: the person is inactive and cannot be
     logged in. allauth's inactive hook names them in the session."""
     access_request = _pending_access_request(request)
-    if access_request is None:
+    if access_request is None or access_request.status == AccessRequest.Status.APPROVED:
         return redirect("account_login")
 
     needs_form = (
