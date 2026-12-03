@@ -1,0 +1,16 @@
+{% extends "email/base.html" %}
+{% block preheader %}{{ email }} just signed up to GitGrit.{% endblock %}
+{% block heading %}New GitGrit user{% endblock %}
+{% block content %}
+<p><strong>{{ email }}</strong> just signed up to GitGrit.</p>
+<table role="presentation" class="facts" cellpadding="0" cellspacing="0" border="0">
+  {% include "email/_fact.html" with label="Email" value=email %}
+  {% include "email/_fact.html" with label="User name" value=username %}
+  {% include "email/_fact.html" with label="Name" value=name %}
+</table>
+{% if not active %}
+<p class="muted">They still have to confirm their email address before they can sign in.</p>
+{% endif %}
+{% include "email/_button.html" with url=site_url|add:user_path label="See the user" %}
+{% endblock %}
+{% block reason %}you're a GitGrit superuser{% endblock %}
