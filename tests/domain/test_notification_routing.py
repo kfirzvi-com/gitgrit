@@ -75,7 +75,7 @@ class RoutingTests(TestCase):
     def test_workspace_changes_go_to_admins_on_the_inbox(self):
         for kind in (
             "ai_provider.failed", "project.added", "project.removed", "member.joined",
-            "member.removed", "standard.changed",
+            "member.removed", "standard.changed", "member.join_requested",
         ):
             with self.subTest(kind=kind):
                 route = route_for(kind)

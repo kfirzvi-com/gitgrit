@@ -123,3 +123,40 @@ class TimedOutRunNotificationTests(TestCase):
             sorted(Notification.objects.filter(kind="run.timed_out").values_list("context__project_id", flat=True)),
             sorted(str(p.pk) for p in projects),
         )
+
+
+class JoinRequestNotificationTests(TestCase):
+    """Someone asking to join shows in the bell of the owners and admins."""
+
+    def setUp(self):
+        patch = deliver_defer_patch()
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.tenant = baker.make("app.Tenant")
+        self.owner = baker.make("app.User", email="owner@example.test")
+        self.admin = baker.make("app.User")
+        self.member = baker.make("app.User")
+        baker.make("app.Membership", user=self.owner, tenant=self.tenant, role="owner")
+        baker.make("app.Membership", user=self.admin, tenant=self.tenant, role="admin")
+        baker.make("app.Membership", user=self.member, tenant=self.tenant, role="member")
+
+    def test_asking_to_join_tells_owners_and_admins(self):
+        from app.application import join_requests
+
+        asker = baker.make("app.User", email="ada@example.test", first_name="Ada", last_name="L")
+        with mock.patch("app.tasks.send_email.defer"):
+            join_requests.request_to_join(asker, "owner@example.test", "platform team")
+
+        n = Notification.objects.get(kind="member.join_requested")
+        self.assertEqual(n.title, "Asking to join")
+        self.assertEqual(n.body, 'Ada L asked to join this workspace. "platform team"')
+        self.assertEqual(n.url, reverse("tenant_settings") + "#section-members")
+        dispatch(str(n.pk))
+        told = set(InboxItem.objects.filter(notification=n).values_list("recipient_id", flat=True))
+        self.assertEqual(told, {self.owner.pk, self.admin.pk})
+
+    def test_no_match_raises_nothing(self):
+        from app.application import join_requests
+
+        join_requests.request_to_join(baker.make("app.User"), "ghost@example.test")
+        assert not Notification.objects.filter(kind="member.join_requested").exists()

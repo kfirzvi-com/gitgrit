@@ -146,6 +146,8 @@ def run_on_branch(project, branch: str, *, sha: str = "", committed_at=None, use
     )
     if summary is None:
         notice = f"No standards apply to {branch}."
+    elif summary.get("paused"):
+        notice = summary["message"]
     elif summary["queued"]:
         notice = f"Running {summary['queued']} standard{'s' if summary['queued'] != 1 else ''} on {target}."
     else:

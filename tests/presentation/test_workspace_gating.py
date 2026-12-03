@@ -190,7 +190,7 @@ class TestNoWorkspace(TestCase):
     def test_no_workspace_page_and_profile_still_work(self):
         _login(self.client, baker.make("app.User"))
 
-        assert b"No workspace yet" in self.client.get(reverse("no_workspace")).content
+        assert b"data-request-join" in self.client.get(reverse("no_workspace")).content
         assert self.client.get(reverse("profile")).status_code == 200
 
     def test_superuser_is_offered_to_create_or_open_one(self):

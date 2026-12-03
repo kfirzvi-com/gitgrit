@@ -14,7 +14,12 @@ from django.views.decorators.http import require_POST
 from django.views.generic import FormView, TemplateView
 from django_htmx.http import HttpResponseClientRedirect, HttpResponseClientRefresh
 
-from app.application import invitations, membership_service, project_management
+from app.application import (
+    invitations,
+    join_requests,
+    membership_service,
+    project_management,
+)
 from app.application.errors import NotFoundError
 from app.application.llm_providers import LLMProviderError, LLMProviderService
 from app.application.usage import UsageReport
@@ -184,6 +189,11 @@ def members_context(user, tenant):
             }
             for inv in invitations.pending_for_workspace(tenant)
         ],
+        "join_requests": (
+            list(join_requests.pending_for_workspace(tenant))
+            if actor.manages_members
+            else []
+        ),
         "can_leave": own is not None and not roster.is_last_owner(user.pk),
         "is_last_owner": roster.is_last_owner(user.pk),
     }
@@ -316,7 +326,7 @@ class TenantSettingsView(LoginRequiredMixin, TemplateView):
             context.update(ai_budgets_context(tenant, context["is_admin"]))
             context["tenant"] = self.request.tenant
             context["score_displays"] = list(ScoreDisplay)
-            context["usage"] = UsageSection(UsageReport.for_workspace(tenant))
+            context["usage"] = UsageSection(UsageReport.for_workspace(tenant), tenant.plan_limits)
             if context["is_admin"]:
                 context["workspace_tokens"] = APIToken.objects.filter(
                     kind=APIToken.Kind.WORKSPACE, tenant=tenant
@@ -720,7 +730,9 @@ def workspace_usage(request):
         return redirect("dashboard")
     month = BillingMonth.parse(request.GET.get("month", ""))
     report = UsageReport.for_workspace(request.tenant, month=month)
-    return render(request, "partials/workspace_usage.html", {"usage": UsageSection(report)})
+    return render(
+        request, "partials/workspace_usage.html", {"usage": UsageSection(report, request.tenant.plan_limits)}
+    )
 
 
 def _score_display_context(tenant, is_admin) -> dict:

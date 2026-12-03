@@ -48,6 +48,7 @@ class Kind:
     MEMBER_JOINED = "member.joined"
     MEMBER_REMOVED = "member.removed"
     MEMBER_ROLE_CHANGED = "member.role_changed"
+    JOIN_REQUESTED = "member.join_requested"  # someone asked to join; owners/admins answer
     STANDARD_CHANGED = "standard.changed"
 
 

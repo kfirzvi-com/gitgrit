@@ -1,0 +1,1 @@
+GitGrit chat: message from {{ email|default:"someone" }}

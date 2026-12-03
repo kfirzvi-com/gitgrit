@@ -1,6 +1,7 @@
 from app.domain.models import (  # noqa: F401
     AccessRequest,
     FeedbackReport,
+    JoinRequest,
     LLMProvider,
     LLMProviderType,
     LLMRole,

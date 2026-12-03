@@ -1,0 +1,10 @@
+{{ email }} asked to join your {{ workspace }} workspace on GitGrit.
+{% if note %}
+Their note:
+{{ note }}
+{% endif %}
+Approve or decline (open {{ workspace }}): {{ site_url }}{{ review_path }}
+
+Don't know them? Decline the request. They only join if you approve.
+
+— The GitGrit team
