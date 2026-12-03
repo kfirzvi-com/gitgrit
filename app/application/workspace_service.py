@@ -18,10 +18,13 @@ from app.infrastructure.platform_client import get_platform_client
 logger = logging.getLogger("app.access")
 
 
-def create_workspace(name: str, owner, *, by=None, role: str = workspace_roles.OWNER) -> Tenant:
+def create_workspace(
+    name: str, owner, *, by=None, role: str = workspace_roles.OWNER, limited: bool = False
+) -> Tenant:
     """A new workspace with a unique slug derived from ``name``, founded by
     ``owner`` (the domain insists the founder is its owner). ``by`` is who
-    set it up, when that's someone else; ``owner`` hears about it then."""
+    set it up, when that's someone else; ``owner`` hears about it then.
+    ``limited`` holds it to the free plan's limits (self-serve signup)."""
     base_slug = slugify(name) or "workspace"
     slug = base_slug
     counter = 1
@@ -29,7 +32,7 @@ def create_workspace(name: str, owner, *, by=None, role: str = workspace_roles.O
         slug = f"{base_slug}-{counter}"
         counter += 1
     with transaction.atomic():
-        tenant = Tenant.objects.create(name=name, slug=slug)
+        tenant = Tenant.objects.create(name=name, slug=slug, limited=limited)
         _, joined = workspace_roles.found(
             tenant.pk, owner.pk, role=role, by_user_id=by.pk if by else None,
             workspace_name=name,

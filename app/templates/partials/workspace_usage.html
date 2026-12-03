@@ -1,6 +1,6 @@
 {% comment %}Workspace settings, Usage: what plans will be priced on — projects and executions per
-month — and run time, the compute those executions took (UsageReport). Tracking only: no plan or
-limit is applied yet.
+month — and run time, the compute those executions took (UsageReport). A free-plan workspace
+also sees this month's runs out of its plan's (UsageSection.plan_runs).
 
 Executions and run time are kept apart throughout: each has its own card and colour (UsageMetric),
 and the chart shows one at a time — the switch (or a click on a card) picks which. Hovering a day
@@ -25,6 +25,17 @@ Expects `usage` (UsageSection).{% endcomment %}
     <b class="text-base-content">Executions</b> are standard runs queued, by webhook, upload or by hand.
     <b class="text-base-content">Run time</b> is how long those runs took in the sandbox.
   </p>
+
+  {% with p=usage.plan_runs %}{% if p %}
+  <div class="rounded-box border border-base-content/15 p-4" data-usage-plan-runs>
+    <div class="flex items-baseline justify-between gap-3 text-sm">
+      <span>Free plan: used <b>{{ p.used }}</b> of {{ p.limit }} runs this month</span>
+      <span class="tabular-nums opacity-70">{{ p.percent }}%</span>
+    </div>
+    <progress class="progress {% if p.percent >= 100 %}progress-error{% elif p.percent >= 80 %}progress-warning{% else %}progress-primary{% endif %} w-full mt-2"
+              value="{{ p.percent }}" max="100" aria-label="Runs used this month"></progress>
+  </div>
+  {% endif %}{% endwith %}
 
   <div class="flex items-center justify-between gap-3">
     <button type="button" class="btn btn-ghost btn-sm" {% if not r.older %}disabled{% endif %}
