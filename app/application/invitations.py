@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from app.application.event_bus import publish
 from app.application.membership_service import actor_in, roster_of
+from app.application.new_accounts import claim_address
 from app.application.outbox import send_later
 from app.domain.models import (
     AccessRequest,
@@ -195,7 +196,8 @@ def decline(invitation: WorkspaceInvitation, user, *, via_link: bool) -> None:
 def sign_up_and_accept(invitation: WorkspaceInvitation, email: str, password: str):
     """Someone new, from the invitation link, with an email and password:
     an active account (no access request: they were invited), its address
-    confirmed by the link, and in the workspace."""
+    confirmed by the link, and in the workspace. Raises ``EmailTaken`` when
+    an account already has the address."""
     from allauth.account.adapter import get_adapter
 
     if not invitation.is_for([email]):
@@ -203,6 +205,7 @@ def sign_up_and_accept(invitation: WorkspaceInvitation, email: str, password: st
             f"This invitation is for {invitation.email}. Sign up with that address."
         )
     with transaction.atomic():
+        claim_address(invitation.email)
         user = User(email=invitation.email, is_active=True)
         get_adapter().populate_username(None, user)
         user.set_password(password)

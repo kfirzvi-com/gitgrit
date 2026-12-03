@@ -28,6 +28,7 @@ from app.application.access import (
     setup_token_matches,
     submit_access_request,
 )
+from app.application.new_accounts import EmailTaken
 from app.application.workspace_service import can_create_own_workspace
 from app.domain.models import AccessRequest, Tenant
 from app.presentation.auth_adapters import PENDING_USER_SESSION_KEY, _session_invitation
@@ -101,6 +102,9 @@ class EmailPasswordForm(forms.Form):
     password = forms.CharField()
 
 
+EMAIL_TAKEN_MESSAGE = "There's already an account with this email. Sign in instead."
+
+
 class EmailAwareLoginView(LoginView):
     """allauth's login, plus: an email nobody has signed up with signs up.
 
@@ -118,9 +122,7 @@ class EmailAwareLoginView(LoginView):
 
         users = filter_users_by_email(email)
         if users and _wants_new_account(request):
-            return self._refuse(
-                "There's already an account with this email. Sign in instead."
-            )
+            return self._refuse(EMAIL_TAKEN_MESSAGE)
         if not users:
             invited = _session_invitation(request, email)
             if invited is not None:
@@ -147,7 +149,10 @@ class EmailAwareLoginView(LoginView):
             form.add_error(None, " ".join(e.messages))
             return self._render(form)
 
-        user = register_with_password(email, password)
+        try:
+            user = register_with_password(email, password)
+        except EmailTaken:
+            return self._refuse(EMAIL_TAKEN_MESSAGE)
         account_signals.user_signed_up.send(
             sender=user.__class__, request=request, user=user
         )
@@ -173,7 +178,10 @@ class EmailAwareLoginView(LoginView):
         except ValidationError as e:
             form.add_error(None, " ".join(e.messages))
             return self._render(form)
-        return sign_up_from_invitation(request, invited, email, password)
+        try:
+            return sign_up_from_invitation(request, invited, email, password)
+        except EmailTaken:
+            return self._refuse(EMAIL_TAKEN_MESSAGE)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

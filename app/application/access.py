@@ -26,6 +26,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.application.membership_service import add_member
+from app.application.new_accounts import claim_address
 from app.application.outbox import send_later
 from app.application.workspace_service import create_workspace
 from app.domain.models import AccessRequest, Tenant
@@ -112,12 +113,14 @@ def register_with_password(email: str, password: str):
     provider signup, except that nothing has proven they own the address yet:
     the request stays out of superusers' sight until they follow the
     confirmation link (``confirm_access_request_email``). The caller sends that
-    link; it needs the request to build it.
+    link; it needs the request to build it. Raises ``EmailTaken`` when an
+    account already has the address.
     """
     from allauth.account.adapter import get_adapter
     from allauth.account.models import EmailAddress
 
     with transaction.atomic():
+        claim_address(email)
         user = get_user_model()(email=email, is_active=not signup_is_gated())
         get_adapter().populate_username(None, user)
         user.set_password(password)
