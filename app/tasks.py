@@ -300,6 +300,19 @@ def send_email(template: str, to: list[str], context: dict) -> None:
     send_templated(template, to, context)
 
 
+@app.task(
+    queue="notifications",
+    name="post_team_alert",
+    priority=NOTIFICATION_PRIORITY,
+)
+def post_team_alert(subject: str, message: str) -> None:
+    """One line in the team's Basecamp chat (``app.infrastructure.team_alerts``),
+    off the request like ``send_email``."""
+    from app.infrastructure.team_alerts import publish
+
+    publish(subject, message)
+
+
 @app.periodic(cron="*/5 * * * *")
 @app.task(queue="standards", name="expire_stale_standard_runs", pass_context=False)
 @fresh_db_connection

@@ -36,6 +36,13 @@ def samples():
             "has_account": False,
             "expires": "29 October 2026",
         },
+        "feedback_received": {
+            "email": "grace@example.test",
+            "workspace": "apollo-systems",
+            "body": "How do I run a standard on only one branch?",
+            "page": f"{site}/dashboard/",
+            "review_path": "/admin/app/feedbackreport/",
+        },
         # allauth's emails (app.presentation.auth_adapters.send_mail): their
         # links arrive absolute.
         "email_confirmation_signup": {

@@ -1,0 +1,5 @@
+{% load time_tags %}{# One of the user's own messages in the feedback chat. #}
+<div class="chat chat-end" data-feedback-message>
+  <div class="chat-bubble chat-bubble-primary whitespace-pre-line break-words">{{ message.body }}</div>
+  <div class="chat-footer opacity-60 text-xs">{% local_time message.created_at "j M, H:i" %}</div>
+</div>
