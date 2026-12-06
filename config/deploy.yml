@@ -86,6 +86,8 @@ env:
     GITHUB_APP_CLIENT_ID: ""
     # Cloudflare Turnstile on password signup: on once both keys are set.
     TURNSTILE_SITE_KEY: ""
+    # CF-Connecting-IP once the server only accepts Cloudflare traffic.
+    ALLAUTH_TRUSTED_CLIENT_IP_HEADER: ""
   secret:
     - SECRET_KEY
     - GITGRIT_ENCRYPTION_KEY
