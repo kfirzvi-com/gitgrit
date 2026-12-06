@@ -794,6 +794,92 @@
     .gg-reveal:nth-child(2) { animation-delay: 0.15s; }
     .gg-reveal:nth-child(3) { animation-delay: 0.3s; }
     .gg-reveal:nth-child(4) { animation-delay: 0.45s; }
+    /* ── App tour: flip through real screens ── */
+    .gg-tour { max-width: 960px; margin: 0 auto; outline: none; }
+    .gg-tour__frame {
+      border-radius: 20px;
+      border: 1px solid var(--gg-bg-300);
+      background: var(--gg-bg-base);
+      overflow: hidden;
+      box-shadow: 0 20px 60px oklch(0% 0 0 / 0.45), 0 0 50px oklch(63% 0.158 200 / 0.12);
+    }
+    .gg-tour__bar {
+      display: flex; align-items: center; gap: 0.45rem;
+      padding: 0.7rem 1rem;
+      background: var(--gg-surface);
+      border-bottom: 1px solid var(--gg-bg-300);
+    }
+    .gg-tour__bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--gg-bg-300); }
+    .gg-tour__url {
+      margin: 0 auto; padding: 0.2rem 1rem; border-radius: 999px;
+      background: var(--gg-bg-base); color: var(--gg-text);
+      font: 500 0.8rem var(--gg-font-mono);
+    }
+    .gg-tour__stage {
+      position: relative; overflow: hidden;
+      aspect-ratio: 16 / 10;
+      touch-action: pan-y; user-select: none; -webkit-user-select: none;
+      cursor: grab;
+    }
+    .gg-tour__stage.is-dragging { cursor: grabbing; }
+    .gg-tour__track { display: flex; height: 100%; transition: transform 0.55s cubic-bezier(.22,.8,.24,1); }
+    .gg-tour__stage.is-dragging .gg-tour__track { transition: none; }
+    .gg-tour__slide {
+      flex: 0 0 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .gg-tour__slide img {
+      width: 100%; height: 100%; object-fit: cover; object-position: top center;
+      pointer-events: none;
+    }
+    /* Side zones: hover a side and its button floats up; click to flip */
+    .gg-tour__side {
+      position: absolute; top: 0; bottom: 0; width: 28%;
+      display: flex; align-items: center;
+      background: none; border: 0; padding: 0 1.25rem; margin: 0;
+      cursor: pointer; color: var(--gg-text);
+      z-index: 2;
+    }
+    .gg-tour__side--prev { left: 0; justify-content: flex-start; }
+    .gg-tour__side--next { right: 0; justify-content: flex-end; }
+    .gg-tour__side--prev:hover { background: linear-gradient(90deg, oklch(0% 0 0 / 0.35), transparent); }
+    .gg-tour__side--next:hover { background: linear-gradient(270deg, oklch(0% 0 0 / 0.35), transparent); }
+    .gg-tour__side span {
+      width: 52px; height: 52px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: var(--gg-primary); color: var(--gg-bg-base);
+      box-shadow: 0 8px 24px oklch(0% 0 0 / 0.5), 0 0 24px oklch(63% 0.158 200 / 0.45);
+      opacity: 0; transform: translateY(14px) scale(0.85);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .gg-tour__side span svg { width: 24px; height: 24px; }
+    .gg-tour__side:hover span, .gg-tour__side:focus-visible span { opacity: 1; transform: none; }
+    .gg-tour__side:focus-visible { outline: none; }
+    .gg-tour__side[hidden] { display: none; }
+    @media (hover: none) {
+      .gg-tour__side { width: 22%; padding: 0 0.6rem; }
+      .gg-tour__side span { opacity: 0.9; transform: none; width: 40px; height: 40px; }
+    }
+    .gg-tour__caption { text-align: center; margin-top: 1.75rem; min-height: 5.5rem; }
+    .gg-tour__caption h3 { font-size: 1.35rem; margin: 0 0 0.4rem; color: var(--gg-text); }
+    .gg-tour__caption h3 .gg-tour__num { color: var(--gg-primary); font-weight: 800; margin-right: 0.5rem; }
+    .gg-tour__caption p { color: var(--gg-text); font-size: 1.05rem; max-width: 560px; margin: 0 auto; }
+    .gg-tour__caption p b { font-weight: 700; color: var(--gg-text); }
+    .gg-tour__dots { display: flex; justify-content: center; gap: 0.55rem; margin-top: 1.25rem; }
+    .gg-tour__dots button {
+      width: 10px; height: 10px; padding: 0; border-radius: 999px; border: 0;
+      background: var(--gg-bg-300); cursor: pointer;
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+    .gg-tour__dots button[aria-current="true"] { width: 28px; background: var(--gg-primary); }
+    @media (max-width: 600px) {
+      .gg-tour__side { padding: 0 0.35rem; }
+      .gg-tour__side span { width: 34px; height: 34px; }
+      .gg-tour__side span svg { width: 18px; height: 18px; }
+      .gg-tour__caption h3 { font-size: 1.15rem; }
+      .gg-tour__caption p { font-size: 1rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { .gg-tour__track, .gg-tour__side span { transition: none; } }
   </style>
 
   <div class="gg-page">
@@ -968,6 +1054,48 @@
     </section>
     </div>
 
+    <!-- App tour -->
+    <section class="gg-sec gg-reveal">
+      <div class="gg-sec__header">
+        <h2><span class="lite">See it</span> <em>in the app.</em></h2>
+        <p>Real screens from GitGrit. <b>Flip through</b> to see a repo go from <b>connected to graded</b>.</p>
+      </div>
+      <div class="gg-tour" id="gg-tour" role="region" aria-roledescription="carousel" aria-label="GitGrit app screens" tabindex="0">
+        <div class="gg-tour__frame">
+          <div class="gg-tour__bar" aria-hidden="true"><i></i><i></i><i></i><span class="gg-tour__url">app.gitgrit.dev</span></div>
+          <div class="gg-tour__stage">
+            <div class="gg-tour__track">
+              <figure class="gg-tour__slide" data-title="Pick from ready-made packs" data-text="Start from <b>standard packs</b> for Python, Node.js, Docker, security and more, or <b>write your own</b>.">
+                <img src="images/tour/marketplace.webp" alt="The Standard Marketplace with packs for agentic, Docker, documentation, Git, Node.js, Python and security standards" width="2160" height="1350" loading="lazy" draggable="false">
+              </figure>
+              <figure class="gg-tour__slide" data-title="Install in one click" data-text="Install just the standards you need, or <b>the whole pack</b> at once.">
+                <img src="images/tour/pack.webp" alt="The Repository Hygiene pack with five standards, each with labels, a version and an Installed badge" width="2160" height="1350" loading="lazy" draggable="false">
+              </figure>
+              <figure class="gg-tour__slide" data-title="Every standard is readable code" data-text="A few clear lines that give <b>the same answer every time</b>, <b>versioned</b> like the rest of your work.">
+                <img src="images/tour/standard-code.webp" alt="The CODEOWNERS File standard shown as a short Python function, with its labels, version and pack" width="2160" height="1350" loading="lazy" draggable="false">
+              </figure>
+              <figure class="gg-tour__slide" data-title="A grade for every repo" data-text="See <b>all your repositories at a glance</b>, graded <b>from A+&nbsp;to&nbsp;F</b>.">
+                <img src="images/tour/projects.webp" alt="The projects list with a grade, delivery speed, lead time and stack for each repository" width="2160" height="1350" loading="lazy" draggable="false">
+              </figure>
+              <figure class="gg-tour__slide" data-title="One page per project" data-text="Its <b>grade</b>, its <b>standards by importance</b> and <b>how fast it ships</b>, side by side.">
+                <img src="images/tour/project.webp" alt="A project page with grade B, thirteen attached standards by importance, delivery numbers and project details" width="2160" height="1350" loading="lazy" draggable="false">
+              </figure>
+              <figure class="gg-tour__slide" data-title="The exact reason" data-text="Every commit shows <b>what passed, what failed and why</b>, so the fix is obvious.">
+                <img src="images/tour/results.webp" alt="Results for the latest commit, listing the failed and passed standards with the reason for each" width="2160" height="1350" loading="lazy" draggable="false">
+              </figure>
+              <figure class="gg-tour__slide" data-title="The whole picture in one look" data-text="One dashboard tells you <b>what needs attention</b>, <b>how fast you ship</b> and where every project stands.">
+                <img src="images/tour/dashboard.webp" alt="The GitGrit dashboard with workspace health, delivery speed, AI budget and the projects that need attention" width="2160" height="1350" loading="lazy" draggable="false">
+              </figure>
+            </div>
+            <button type="button" class="gg-tour__side gg-tour__side--prev" aria-label="Previous screen"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></span></button>
+            <button type="button" class="gg-tour__side gg-tour__side--next" aria-label="Next screen"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
+          </div>
+        </div>
+        <div class="gg-tour__caption" aria-live="polite"><h3><span class="gg-tour__num"></span><span class="gg-tour__title"></span></h3><p class="gg-tour__text"></p></div>
+        <div class="gg-tour__dots"></div>
+      </div>
+    </section>
+
     <!-- FAQ -->
     <section class="gg-sec gg-faq gg-reveal" aria-labelledby="faq">
       <div class="gg-sec__header">
@@ -1031,6 +1159,80 @@
     })();
   </script>
 
+  <script>
+    (function () {
+      var root = document.getElementById('gg-tour');
+      if (!root) return;
+      var stage = root.querySelector('.gg-tour__stage');
+      var track = root.querySelector('.gg-tour__track');
+      var slides = track.querySelectorAll('.gg-tour__slide');
+      var prev = root.querySelector('.gg-tour__side--prev');
+      var next = root.querySelector('.gg-tour__side--next');
+      var num = root.querySelector('.gg-tour__num');
+      var title = root.querySelector('.gg-tour__title');
+      var text = root.querySelector('.gg-tour__text');
+      var dotsBox = root.querySelector('.gg-tour__dots');
+      var n = slides.length, i = 0;
+
+      slides.forEach(function (s, k) {
+        s.setAttribute('aria-roledescription', 'slide');
+        s.setAttribute('aria-label', (k + 1) + ' of ' + n);
+        var d = document.createElement('button');
+        d.type = 'button';
+        d.setAttribute('aria-label', 'Screen ' + (k + 1) + ': ' + s.dataset.title);
+        d.addEventListener('click', function () { go(k); });
+        dotsBox.appendChild(d);
+      });
+      var dots = dotsBox.querySelectorAll('button');
+
+      function go(k) {
+        i = Math.max(0, Math.min(n - 1, k));
+        track.style.transform = 'translateX(' + (-i * 100) + '%)';
+        slides.forEach(function (s, j) { s.setAttribute('aria-hidden', j === i ? 'false' : 'true'); });
+        dots.forEach(function (d, j) { d.setAttribute('aria-current', j === i ? 'true' : 'false'); });
+        num.textContent = (i + 1) + '/' + n;
+        title.textContent = slides[i].dataset.title;
+        text.innerHTML = slides[i].dataset.text;
+        prev.hidden = i === 0;
+        next.hidden = i === n - 1;
+      }
+
+      // Swipe / drag to flip
+      var startX = null, dx = 0, dragged = false;
+      stage.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        startX = e.clientX; dx = 0; dragged = false;
+      });
+      window.addEventListener('pointermove', function (e) {
+        if (startX === null) return;
+        dx = e.clientX - startX;
+        if (!dragged && Math.abs(dx) > 8) { dragged = true; stage.classList.add('is-dragging'); }
+        if (dragged) {
+          var edge = (i === 0 && dx > 0) || (i === n - 1 && dx < 0) ? 0.3 : 1;
+          track.style.transform = 'translateX(calc(' + (-i * 100) + '% + ' + (dx * edge) + 'px))';
+        }
+      });
+      window.addEventListener('pointerup', function () {
+        if (startX === null) return;
+        startX = null;
+        stage.classList.remove('is-dragging');
+        if (dragged) {
+          var limit = Math.min(80, stage.offsetWidth * 0.15);
+          go(dx < -limit ? i + 1 : dx > limit ? i - 1 : i);
+        }
+      });
+      window.addEventListener('pointercancel', function () { startX = null; stage.classList.remove('is-dragging'); go(i); });
+
+      prev.addEventListener('click', function (e) { if (dragged) { e.preventDefault(); return; } go(i - 1); });
+      next.addEventListener('click', function (e) { if (dragged) { e.preventDefault(); return; } go(i + 1); });
+      root.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowRight') { go(i + 1); e.preventDefault(); }
+        else if (e.key === 'ArrowLeft') { go(i - 1); e.preventDefault(); }
+      });
+
+      go(0);
+    })();
+  </script>
 
 {% endblock %}
 
