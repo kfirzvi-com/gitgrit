@@ -18,8 +18,8 @@ uv run python manage.py migrate
 
 # Run dev server. A fresh DB sends every page to /setup/ to create the
 # first superuser; `uv run python manage.py setup_token` prints the token.
-# Signups need approval (Admin → Access requests) unless
-# GITGRIT_SIGNUP_MODE=open.
+# Email + password signups confirm their address (the link lands in
+# Mailpit); no admin approval.
 uv run python manage.py runserver
 
 # Background worker (second terminal) — required for the dependency graph and

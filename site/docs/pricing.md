@@ -88,7 +88,7 @@ Start free. Grow into a plan when your team does. **Every plan includes unlimite
     <h3 class="gg-pr-card__name">Enterprise</h3>
     <p>For large organisations. Limits, deployment and terms are shaped around you: cloud or <a href="../self-hosting/">self-hosted and air-gapped</a>, SSO, security reviews, SLAs and procurement.</p>
   </div>
-  <a href="https://cal.com/gitgrit-demo/30min" data-cal-link="gitgrit-demo/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view","useSlotsViewOnSmallScreen":"true"}' class="gg-pr-card__btn gg-pr-card__btn--ghost">Talk to us</a>
+  <a href="https://cal.com/gitgrit-demo/30min" data-cal-link="gitgrit-demo/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view","useSlotsViewOnSmallScreen":"true"}' class="gg-pr-card__btn gg-pr-card__btn--ghost">Book a demo</a>
 </div>
 
 <section class="gg-faq" aria-labelledby="faq">

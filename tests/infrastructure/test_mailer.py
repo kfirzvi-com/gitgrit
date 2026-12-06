@@ -33,7 +33,7 @@ class MailerTests(TestCase):
         assert "https://gitgrit.example/static/app/images/email-logo" in html
 
     def test_styles_are_inlined_for_mail_clients(self):
-        _, _, html = render("access_requested", samples()["access_requested"])
+        _, _, html = render("new_user", samples()["new_user"])
 
         assert '<h1 style="' in html
         [button] = re.findall(r"<a [^>]*button-link[^>]*>", html)

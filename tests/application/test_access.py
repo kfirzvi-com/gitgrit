@@ -85,37 +85,29 @@ class TestRegisterWithPassword(TestCase):
 @pytest.mark.django_db
 class TestOpenAccessRequest(TestCase):
     @override_settings(SIGNUP_MODE="approval")
-    def test_approval_mode_emails_superusers_at_once(self):
+    def test_a_confirmed_address_is_in_without_anyone_approving(self):
         baker.make("app.User", is_superuser=True, email="boss@example.com")
-        baker.make("app.User", is_superuser=True, is_active=False, email="gone@example.com")
         user = baker.make("app.User", is_active=False, email="new@example.com")
 
         with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
-            access.open_access_request(user)
+            access_request = access.open_access_request(user)
 
-        defer.assert_called_once()
-        kwargs = defer.call_args.kwargs
-        assert kwargs["template"] == "access_requested"
-        assert kwargs["to"] == ["boss@example.com"]
-        assert kwargs["context"]["email"] == "new@example.com"
+        user.refresh_from_db()
+        assert user.is_active
+        assert access_request.status == AccessRequest.Status.APPROVED
+        assert access_request.reviewed_by is None
+        defer.assert_not_called()  # no superuser is asked
 
     @override_settings(SIGNUP_MODE="onboarding")
-    def test_onboarding_mode_waits_for_the_form(self):
-        baker.make("app.User", is_superuser=True, email="boss@example.com")
+    def test_onboarding_mode_does_not_wait_for_the_form(self):
         user = baker.make("app.User", is_active=False)
 
-        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
+        with _send_email_patch(), self.captureOnCommitCallbacks(execute=True):
             access_request = access.open_access_request(user)
-        defer.assert_not_called()
 
-        answers = {"name": "Ada", "company": "Acme", "role": "SRE", "goals": "CI"}
-        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
-            access.submit_access_request(access_request, answers)
-
-        access_request.refresh_from_db()
-        assert access_request.answers == answers
-        assert access_request.is_submitted
-        assert defer.call_args.kwargs["context"]["answers"] == answers
+        user.refresh_from_db()
+        assert user.is_active
+        assert access_request.status == AccessRequest.Status.APPROVED
 
 
 @pytest.mark.django_db
@@ -136,39 +128,41 @@ class TestEmailConfirmation(TestCase):
         return defer
 
     @override_settings(SIGNUP_MODE="approval")
-    def test_unconfirmed_is_silent_and_out_of_the_count(self):
+    def test_unconfirmed_only_tells_superusers_and_is_out_of_the_count(self):
         user, defer = self._sign_up()
 
-        defer.assert_not_called()
+        assert [c.kwargs["template"] for c in defer.call_args_list] == ["new_user"]
         assert not AccessRequest.objects.get(user=user).is_email_confirmed
         assert access.pending_access_request_count() == 0
 
     @override_settings(SIGNUP_MODE="approval")
-    def test_confirming_tells_superusers_once(self):
+    def test_confirming_lets_them_in(self):
         user, _ = self._sign_up()
 
-        defer = self._confirm(user)
-        assert defer.call_args.kwargs["to"] == ["boss@example.com"]
-        assert access.pending_access_request_count() == 1
+        self._confirm(user).assert_not_called()  # no superuser is asked
+
+        user.refresh_from_db()
+        assert user.is_active
+        assert AccessRequest.objects.get(user=user).status == AccessRequest.Status.APPROVED
+        assert access.pending_access_request_count() == 0
         self._confirm(user).assert_not_called()
 
     @override_settings(SIGNUP_MODE="onboarding")
-    def test_with_the_form_on_they_hear_once_the_form_is_in(self):
+    def test_with_the_form_on_confirming_still_lets_them_in(self):
         user, _ = self._sign_up()
-        self._confirm(user).assert_not_called()
+        self._confirm(user)
 
-        request = AccessRequest.objects.get(user=user)
-        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
-            access.submit_access_request(request, {"name": "Ada"})
-        defer.assert_called_once()
+        user.refresh_from_db()
+        assert user.is_active
 
     @override_settings(SIGNUP_MODE="approval")
-    def test_a_provider_signup_is_confirmed_from_the_start(self):
+    def test_a_provider_signup_is_confirmed_and_in_from_the_start(self):
         user = baker.make("app.User", is_active=False)
         with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
             request = access.open_access_request(user)
         assert request.is_email_confirmed
-        defer.assert_called_once()
+        assert user.is_active
+        defer.assert_not_called()
 
 
 @pytest.mark.django_db
@@ -267,22 +261,74 @@ class TestReview(TestCase):
 class TestMailer(TestCase):
     def test_renders_subject_and_body(self):
         send_templated(
-            "access_requested",
+            "new_user",
             ["boss@example.com"],
             {
                 "email": "new@example.com",
-                "answers": {"company": "Acme", "goals": "Enforce CI"},
-                "review_path": "/staff/access-requests/",
+                "username": "newbie",
+                "name": "New Person",
+                "active": False,
+                "user_path": "/admin/app/user/7/change/",
             },
         )
 
         [message] = mail.outbox
-        assert message.subject == "GitGrit access request from new@example.com"
+        assert message.subject == "New GitGrit user: new@example.com"
         assert message.to == ["boss@example.com"]
-        assert "Company: Acme" in message.body
-        assert "Enforce CI" in message.body
-        assert "https://gitgrit.example/staff/access-requests/" in message.body
+        assert "new@example.com just signed up" in message.body
+        assert "User name: newbie" in message.body
+        assert "Name: New Person" in message.body
+        assert "password" not in message.body.lower()
+        assert "confirm their email address" in message.body
+        assert "https://gitgrit.example/admin/app/user/7/change/" in message.body
 
     def test_no_recipients_sends_nothing(self):
         send_templated("access_approved", [], {"login_path": "/accounts/login/"})
         assert mail.outbox == []
+
+
+@pytest.mark.django_db
+class TestNewUserEmail(TestCase):
+    """Superusers hear about every new user, however it was created."""
+
+    def _new_user_emails(self, defer):
+        return [c.kwargs for c in defer.call_args_list if c.kwargs["template"] == "new_user"]
+
+    def test_every_superuser_is_emailed(self):
+        baker.make("app.User", is_superuser=True, email="boss@example.com")
+        baker.make("app.User", is_superuser=True, email="")
+        baker.make("app.User", is_superuser=True, is_active=False, email="gone@example.com")
+
+        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
+            user = baker.make(
+                "app.User",
+                email="new@example.com",
+                username="newbie",
+                first_name="New",
+                last_name="Person",
+                is_active=True,
+            )
+
+        [email] = self._new_user_emails(defer)
+        assert email["to"] == ["boss@example.com"]
+        assert email["context"]["email"] == "new@example.com"
+        assert email["context"]["username"] == "newbie"
+        assert email["context"]["name"] == "New Person"
+        assert email["context"]["active"] is True
+        assert email["context"]["user_path"] == f"/admin/app/user/{user.pk}/change/"
+
+    def test_the_first_admin_does_not_email_themselves(self):
+        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
+            access.create_first_admin("first@example.com", "a-long-passphrase")
+
+        assert self._new_user_emails(defer) == []
+
+    def test_saving_an_existing_user_sends_nothing(self):
+        baker.make("app.User", is_superuser=True, email="boss@example.com")
+        user = baker.make("app.User", email="old@example.com")
+
+        with _send_email_patch() as defer, self.captureOnCommitCallbacks(execute=True):
+            user.first_name = "Old"
+            user.save()
+
+        assert self._new_user_emails(defer) == []

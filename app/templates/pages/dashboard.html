@@ -280,7 +280,7 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
 
   {% include "partials/cockpit_cluster.html" %}
 
-  <section aria-labelledby="preflight-title" class="gg-panel p-6 flex flex-col gap-2" data-preflight>
+  <section aria-labelledby="preflight-title" class="gg-panel p-6 flex flex-col gap-2 scroll-mt-24" data-preflight{% if not project_count or not standard_count %} data-preflight-focus{% endif %}>
     <h2 id="preflight-title" class="text-lg font-semibold">Pre-flight checklist</h2>
     <ol class="flex flex-col">
       <li class="flex items-start gap-4 py-3 border-b border-base-300" data-step="connect" data-done="{{ has_connections|yesno:'true,false' }}">
@@ -325,6 +325,16 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
       </li>
     </ol>
   </section>
+  {% comment %}Nothing to check yet (no projects or no standards): bring the checklist
+  into view, unless the link already asked for another place on the page.{% endcomment %}
+  <script>
+    (function () {
+      var checklist = document.querySelector("[data-preflight-focus]");
+      if (!checklist || window.location.hash) return;
+      var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      checklist.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    })();
+  </script>
 </div>
 {% endwith %}
 {% endif %}

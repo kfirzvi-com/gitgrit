@@ -13,6 +13,12 @@ from app.presentation.views.invitation_views import (
     decline_invitation_in_app,
     invitation,
 )
+from app.presentation.views.join_views import (
+    approve_join_request,
+    create_own_workspace_view,
+    decline_join_request,
+    request_join_view,
+)
 from app.presentation.views.staff_views import (
     access_request_list,
     access_request_tab,
@@ -111,7 +117,7 @@ from app.presentation.views.github_app_views import (
     github_app_install_new,
 )
 from app.presentation.views.badge_views import project_badge
-from app.presentation.views.feedback_views import submit_feedback
+from app.presentation.views.feedback_views import feedback_history, submit_feedback
 from app.presentation.views.profile_views import (
     ProfileView,
     disconnect_social,
@@ -200,6 +206,18 @@ urlpatterns = [
     path("tenants/settings/", TenantSettingsView.as_view(), name="tenant_settings"),
     path("tenants/delete/", delete_workspace_view, name="delete_workspace"),
     path("no-workspace/", no_workspace, name="no_workspace"),
+    path("no-workspace/create/", create_own_workspace_view, name="create_own_workspace"),
+    path("no-workspace/join/", request_join_view, name="request_join"),
+    path(
+        "tenants/join-requests/<uuid:pk>/approve/",
+        approve_join_request,
+        name="approve_join_request",
+    ),
+    path(
+        "tenants/join-requests/<uuid:pk>/decline/",
+        decline_join_request,
+        name="decline_join_request",
+    ),
     path("tenants/invite/", invite_member, name="invite_member"),
     path(
         "tenants/invitations/<uuid:invitation_id>/resend/",
@@ -425,6 +443,7 @@ urlpatterns = [
     path("badge/<uuid:pk>.svg", project_badge, name="project_badge"),
     # Feedback
     path("feedback/", submit_feedback, name="submit_feedback"),
+    path("feedback/history/", feedback_history, name="feedback_history"),
     # Marketplace
     path("marketplace/", MarketplaceBrowseView.as_view(), name="marketplace_browse"),
     path("marketplace/bulk/", bulk_install_marketplace, name="bulk_install_marketplace"),

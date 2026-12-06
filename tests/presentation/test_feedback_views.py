@@ -1,4 +1,5 @@
 import json
+from unittest import mock
 
 import pytest
 from django.test import TestCase
@@ -123,3 +124,24 @@ class TestSubmitFeedback(TestCase):
 
         fb = FeedbackReport.objects.get()
         assert fb.body == "surrounded by space"
+
+
+@pytest.mark.django_db
+class TestFeedbackChat(TestCase):
+    def test_history_shows_own_messages(self):
+        user = baker.make("app.User")
+        baker.make("app.FeedbackReport", user=user, body="my question")
+        baker.make("app.FeedbackReport", body="not mine")
+        self.client.force_login(user)
+
+        html = self.client.get("/feedback/history/").content.decode()
+
+        assert "my question" in html and "not mine" not in html
+
+    def test_sending_answers_with_the_bubble(self):
+        user = baker.make("app.User", email="dev@example.com")
+        self.client.force_login(user)
+        with mock.patch("app.tasks.send_email.defer"):
+            html = self.client.post("/feedback/", {"body": "hello there"}).content.decode()
+
+        assert "hello there" in html and "dev@example.com" in html

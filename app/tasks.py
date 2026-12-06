@@ -300,6 +300,19 @@ def send_email(template: str, to: list[str], context: dict) -> None:
     send_templated(template, to, context)
 
 
+@app.task(
+    queue="notifications",
+    name="post_team_alert",
+    priority=NOTIFICATION_PRIORITY,
+)
+def post_team_alert(subject: str, message: str) -> None:
+    """One line in the team's Basecamp chat (``app.infrastructure.team_alerts``),
+    off the request like ``send_email``."""
+    from app.infrastructure.team_alerts import publish
+
+    publish(subject, message)
+
+
 @app.periodic(cron="*/5 * * * *")
 @app.task(queue="standards", name="expire_stale_standard_runs", pass_context=False)
 @fresh_db_connection
@@ -343,6 +356,17 @@ def snapshot_workspace_usage(timestamp: int) -> int:
     from app.application.usage import UsageMeter
 
     return UsageMeter.snapshot_all()
+
+
+@app.periodic(cron="23 3 * * *")
+@app.task(queue="graph", name="prune_plan_history", pass_context=False)
+@fresh_db_connection
+def prune_plan_history(timestamp: int) -> int:
+    """Clear limited workspaces' results older than the free plan's history,
+    keeping every standard's latest result (``workspace_limits.prune_history``)."""
+    from app.application import workspace_limits
+
+    return workspace_limits.prune_history()
 
 
 @app.task(queue="graph", name="sync_delivery")

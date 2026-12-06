@@ -28,6 +28,7 @@ from app.domain.scoring.commit_score_outcome import CommitScoreOutcome
 from app.domain.score_representation import ScoreDisplay
 from app.domain.usage import DayUsage, ExecutionSlice
 from app.domain.notifications import BODY_MAX, Kind, Severity, plain_reason
+from app.domain.free_plan import FREE_PLAN
 from app.domain.projects import ProjectKind, RootPath, SuggestedProject
 from app.domain.user_time_zone import UnknownTimeZone, UserTimeZone
 from app.infrastructure.model_fields import EncryptedCharField
@@ -85,6 +86,10 @@ class Tenant(models.Model):
         choices=[(d.value, d.label) for d in ScoreDisplay],
         default=ScoreDisplay.LETTERS.value,
     )
+    # Held to the free plan's limits (``app.domain.free_plan``): set for a
+    # workspace founded through self-serve signup. Ones a GitGrit admin makes,
+    # and those from before limits, have none.
+    limited = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -99,6 +104,11 @@ class Tenant(models.Model):
     def score_representation(self):
         """How this workspace reads commit scores (``ScoreDisplay``)."""
         return ScoreDisplay.of(self.score_display).representation
+
+    @property
+    def plan_limits(self):
+        """The free plan's ``PlanLimits`` for a limited workspace, else None."""
+        return FREE_PLAN if self.limited else None
 
 
 class Membership(models.Model):
@@ -2020,6 +2030,65 @@ class AccessRequest(models.Model):
         self.reviewed_at = timezone.now()
 
 
+class JoinRequest(models.Model):
+    """A signed-in person asking to join a workspace, named by its owner.
+
+    The mirror of ``WorkspaceInvitation``: there the workspace offers and the
+    person accepts; here the person asks and an owner or admin answers.
+    Approving adds them through the workspace rules, like any other member.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Declined"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="join_requests")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="join_requests"
+    )
+    note = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "join_requests"
+        ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "user"],
+                condition=models.Q(status="pending"),
+                name="one_pending_join_request_per_user",
+            )
+        ]
+
+    @property
+    def is_pending(self) -> bool:
+        return self.status == self.Status.PENDING
+
+    def approve(self, reviewer) -> None:
+        self._review(self.Status.APPROVED, reviewer)
+
+    def decline(self, reviewer) -> None:
+        self._review(self.Status.DECLINED, reviewer)
+
+    def _review(self, status, reviewer) -> None:
+        if not self.is_pending:
+            raise ValueError(f"This request was already {self.status}.")
+        self.status = status
+        self.reviewed_by = reviewer
+        self.reviewed_at = timezone.now()
+
+
 class Notification(models.Model):
     """Aggregate root: one thing that happened in a workspace that people should
     hear about. It is a fact, not a message to anyone: who hears it is decided
@@ -2323,6 +2392,24 @@ class Notification(models.Model):
             body=f"{_display_name(actor)} added {_display_name(member)} as {role}.",
             url=reverse("tenant_settings") + "#section-members",
             context={"member_user_id": str(member.pk)},
+        )
+
+    @classmethod
+    def join_requested(cls, *, tenant_id, asker, note):
+        """Someone asked to join; the owners and admins answer from Members."""
+        body = f"{_display_name(asker)} asked to join this workspace."
+        if note:
+            body += f' "{note}"'
+        return cls._new(
+            tenant_id=tenant_id,
+            subject=_display_name(asker),
+            actor=asker,
+            kind=Kind.JOIN_REQUESTED,
+            severity=Severity.WARNING,
+            title="Asking to join",
+            body=body[:BODY_MAX],
+            url=reverse("tenant_settings") + "#section-members",
+            context={"asker_user_id": str(asker.pk)},
         )
 
     @classmethod

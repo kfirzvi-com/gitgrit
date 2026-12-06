@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.application import project_management, stack_service
+from app.application import project_management, stack_service, workspace_limits
 from app.domain.models import Project, Stack
 
 
@@ -19,6 +19,7 @@ from app.domain.models import Project, Stack
 class AddedSuggestions:
     added: tuple  # the new projects
     already: int  # paths that were projects already
+    refused: str = ""  # why the rest weren't added (the free plan's project limit)
 
 
 class ProjectSuggestions:
@@ -49,6 +50,8 @@ class ProjectSuggestions:
             except project_management.AlreadyAdded:
                 already += 1
                 continue
+            except workspace_limits.PlanLimitReached as exc:
+                return AddedSuggestions(added=tuple(added), already=already, refused=str(exc))
             new = result.project
             new.kind = suggestion.kind
             new.technologies = list(suggestion.technologies)

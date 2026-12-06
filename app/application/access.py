@@ -138,19 +138,19 @@ def open_access_request(user, *, email_confirmed: bool = True) -> AccessRequest:
     if email_confirmed:
         access_request.confirm_email()
     access_request.save()
-    _notify_reviewers_if_ready(access_request)
+    _let_in_if_ready(access_request)
     return access_request
 
 
 def submit_access_request(access_request: AccessRequest, answers: dict) -> None:
     access_request.submit(answers)
     access_request.save(update_fields=["answers", "submitted_at"])
-    _notify_reviewers_if_ready(access_request)
+    _let_in_if_ready(access_request)
 
 
 def confirm_access_request_email(user) -> AccessRequest | None:
-    """``user`` followed their confirmation link. Their request, if pending,
-    now reaches superusers (once the onboarding form is in, where it's on)."""
+    """``user`` followed their confirmation link: their request, if pending,
+    is approved (``_let_in_if_ready``)."""
     access_request = AccessRequest.objects.filter(
         user=user, status=AccessRequest.Status.PENDING
     ).first()
@@ -158,7 +158,7 @@ def confirm_access_request_email(user) -> AccessRequest | None:
         return access_request
     access_request.save(update_fields=["email_confirmed_at"])
     logger.info("access request %s: %s confirmed their email", access_request.pk, user.email)
-    _notify_reviewers_if_ready(access_request)
+    _let_in_if_ready(access_request)
     return access_request
 
 
@@ -228,24 +228,39 @@ def pending_access_request_count() -> int:
     )
 
 
-def _notify_reviewers_if_ready(access_request: AccessRequest) -> None:
-    """Tell superusers when a request becomes ready for review. Each step
-    that can complete it (confirming the email, submitting the form) calls
-    this once, so they hear about it once."""
-    if not access_request.is_ready_for_review(onboarding_form_required()):
+def _let_in_if_ready(access_request: AccessRequest) -> None:
+    """No one approves signups: once the address is confirmed (by the link,
+    or by a GitHub/GitLab/Google sign-in), the person is in. They start their
+    own workspace on the free plan."""
+    if not (access_request.is_pending and access_request.is_email_confirmed):
         return
-    reviewers = list(
+    access_request.approve(None)
+    access_request.user.save(update_fields=["is_active"])
+    access_request.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+    logger.info("access request %s: %s is in", access_request.pk, access_request.user.email)
+
+# --- new users -------------------------------------------------------------
+
+
+def tell_superusers_about_new_user(user) -> None:
+    """Email every superuser that ``user`` was just created, whatever the
+    way in (email + password, a provider, an invitation). The new user is
+    left out, so the first admin of a fresh deployment gets nothing."""
+    superusers = list(
         get_user_model()
         .objects.filter(is_superuser=True, is_active=True)
         .exclude(email="")
+        .exclude(pk=user.pk)
         .values_list("email", flat=True)
     )
     send_later(
-        "access_requested",
-        reviewers,
+        "new_user",
+        superusers,
         {
-            "email": access_request.user.email,
-            "answers": access_request.answers,
-            "review_path": reverse("admin_dashboard") + "#section-access-requests",
+            "email": user.email,
+            "username": user.username,
+            "name": user.get_full_name(),
+            "active": user.is_active,
+            "user_path": reverse("admin:app_user_change", args=[user.pk]),
         },
     )

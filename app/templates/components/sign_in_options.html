@@ -29,6 +29,7 @@ login form when the login view renders it, absent on the home page.
 <div class="divider text-sm text-base-content/60">or with email</div>
 {% endif %}
 
+
 <form method="post" action="{% url 'account_login' %}" class="flex flex-col gap-3 w-full text-left">
   {% csrf_token %}
   {% if redirect_field_value %}
@@ -40,14 +41,26 @@ login form when the login view renders it, absent on the home page.
   <input type="email" name="login" autocomplete="email" required
          class="input input-bordered w-full" placeholder="Email"
          value="{% firstof form.login.value prefill_email %}">
+  {% if new_account %}
+  <input type="hidden" name="new_account" value="1">
+  <input type="password" name="password" autocomplete="new-password" required
+         class="input input-bordered w-full" placeholder="Choose a password">
+  <button type="submit" class="btn btn-primary">Create account</button>
+  {% else %}
   <input type="password" name="password" autocomplete="current-password" required
          class="input input-bordered w-full" placeholder="Password">
   <a href="{% url 'account_reset_password' %}" class="link link-hover text-xs text-base-content/60 self-end -mt-1">Forgot password?</a>
-  <button type="submit" class="btn btn-primary">Continue</button>
+  <button type="submit" class="btn btn-primary">Sign in</button>
+  {% endif %}
 </form>
 
 {% if not invitation %}
-<p class="text-sm text-base-content/60 mt-4">
-  New to GitGrit? Either way signs you up{% if signup_gated %} and asks us for access{% endif %}.
-</p>
+  {% if new_account %}
+  <p class="text-sm text-base-content/60 mt-4">
+    Already have an account? <a href="{% url 'account_login' %}" class="link link-primary">Sign in</a>
+  </p>
+  {% else %}
+  <div class="divider text-sm text-base-content/60 my-2">New to GitGrit?</div>
+  <a href="{% url 'account_login' %}?new=1" class="btn btn-outline btn-secondary w-full" data-new-account>Create a new account</a>
+  {% endif %}
 {% endif %}

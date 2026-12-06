@@ -1,0 +1,5 @@
+{% if approved %}Your request was approved: you've joined the {{ workspace }} workspace on GitGrit.{% else %}Your request to join the {{ workspace }} workspace was declined. You can still start a workspace of your own, or ask the owner directly.{% endif %}
+
+{{ site_url }}{{ login_path }}
+
+— The GitGrit team

@@ -356,3 +356,58 @@ class UsageMetricsTests(TestCase):
         self.assertIn(("Busiest day", "40 on Nov 2"), executions.figures)
         self.assertIn(("Per run (avg)", "30s"), run_time.figures)
         self.assertIn(("Per day (avg)", "1.0 min"), run_time.figures)  # 20 min over 20 days
+
+
+class PlanRunsLineTests(TestCase):
+    """A free-plan workspace sees how much of the month's runs it used."""
+
+    def test_a_free_plan_workspace_sees_used_of_the_limit(self):
+        from app.domain.free_plan import FREE_PLAN
+        from app.presentation.usage_section import UsageSection
+
+        tenant = baker.make("app.Tenant", limited=True)
+        WorkspaceUsageDay.objects.create(tenant=tenant, day=date(2026, 11, 2), executions=2_400)
+
+        line = UsageSection(UsageReport.for_workspace(tenant, today=TODAY), FREE_PLAN).plan_runs
+
+        self.assertEqual((line.used, line.limit, line.percent), ("2,400", "3,000", 80))
+
+    def test_full_stays_at_one_hundred_percent(self):
+        from app.domain.free_plan import FREE_PLAN
+        from app.presentation.usage_section import UsageSection
+
+        tenant = baker.make("app.Tenant", limited=True)
+        WorkspaceUsageDay.objects.create(tenant=tenant, day=date(2026, 11, 2), executions=3_050)
+
+        line = UsageSection(UsageReport.for_workspace(tenant, today=TODAY), FREE_PLAN).plan_runs
+
+        self.assertEqual((line.used, line.percent), ("3,050", 100))
+
+    def test_no_line_without_limits_or_for_a_past_month(self):
+        from app.domain.free_plan import FREE_PLAN
+        from app.presentation.usage_section import UsageSection
+
+        tenant = baker.make("app.Tenant")
+        past = UsageReport.for_workspace(tenant, month=BillingMonth.of(TODAY).previous(), today=TODAY)
+
+        self.assertIsNone(UsageSection(UsageReport.for_workspace(tenant, today=TODAY)).plan_runs)
+        self.assertIsNone(UsageSection(past, FREE_PLAN).plan_runs)
+
+    @override_settings(STORAGES=NON_MANIFEST_STORAGES)
+    def test_the_settings_page_shows_the_line(self):
+        tenant = baker.make("app.Tenant", limited=True)
+        user = baker.make("app.User")
+        baker.make("app.Membership", user=user, tenant=tenant, role="member")
+        project = baker.make("app.Project", tenant=tenant)
+        UsageMeter.record_executions(project, 120, "push")
+        self.client.force_login(user)
+        session = self.client.session
+        session["active_tenant_id"] = str(tenant.id)
+        session.save()
+
+        page = self.client.get(reverse("tenant_settings")).content.decode()
+        swapped = self.client.get(reverse("workspace_usage")).content.decode()
+
+        for body in (page, swapped):
+            self.assertIn("data-usage-plan-runs", body)
+            self.assertIn("<b>120</b> of 3,000", body)

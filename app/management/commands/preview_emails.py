@@ -12,20 +12,36 @@ def samples():
     """One sample context per email. Add yours when you add an email."""
     site = settings.SITE_URL.rstrip("/")
     return {
-        "access_requested": {
+        "new_user": {
             "email": "margaret@example.test",
-            "answers": {
-                "name": "Margaret Hamilton",
-                "company": "Apollo Systems",
-                "role": "Platform lead",
-                "goals": "Enforce branch protection and CI checks across our 40 repositories.",
-            },
-            "review_path": reverse("admin_dashboard") + "#section-access-requests",
+            "username": "mhamilton",
+            "name": "Margaret Hamilton",
+            "active": False,
+            "user_path": reverse("admin:app_user_change", args=[1]),
         },
         "access_approved": {
             "name": "Margaret Hamilton",
             "workspace": "Apollo Systems",
             "login_path": reverse("account_login"),
+        },
+        "join_requested": {
+            "email": "grace@example.test",
+            "workspace": "Apollo Systems",
+            "note": "I'm on the platform team, Margaret asked me to join.",
+            "review_path": reverse("tenant_settings") + "#section-members",
+        },
+        "join_answered": {
+            "workspace": "Apollo Systems",
+            "approved": True,
+            "login_path": reverse("account_login"),
+        },
+        "plan_runs_used": {
+            "workspace": "Apollo Systems",
+            "plan": "Free",
+            "percent": 80,
+            "limit": "3,000",
+            "restart": "January 1",
+            "usage_path": reverse("tenant_settings") + "#section-usage",
         },
         "workspace_invitation": {
             "workspace": "Apollo Systems",
@@ -35,6 +51,13 @@ def samples():
             "accept_path": "/invitations/sample-token/",
             "has_account": False,
             "expires": "29 October 2026",
+        },
+        "feedback_received": {
+            "email": "grace@example.test",
+            "workspace": "apollo-systems",
+            "body": "How do I run a standard on only one branch?",
+            "page": f"{site}/dashboard/",
+            "review_path": "/admin/app/feedbackreport/",
         },
         # allauth's emails (app.presentation.auth_adapters.send_mail): their
         # links arrive absolute.

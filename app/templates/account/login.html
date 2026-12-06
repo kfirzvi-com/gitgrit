@@ -6,7 +6,7 @@
 <div class="flex justify-center items-center min-h-[60vh]">
   <div class="card bg-base-100 shadow-xl w-full max-w-md">
     <div class="card-body items-center text-center">
-      <h2 class="card-title text-2xl mb-4">Sign in to GitGrit</h2>
+      <h2 class="card-title text-2xl mb-4">{% if new_account %}Create your GitGrit account{% else %}Sign in to GitGrit{% endif %}</h2>
       {% include "components/sign_in_options.html" %}
     </div>
   </div>

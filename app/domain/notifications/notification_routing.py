@@ -90,6 +90,7 @@ ROUTES: dict[str, Route] = {
     Kind.MEMBER_JOINED: _WORKSPACE,
     Kind.MEMBER_REMOVED: _WORKSPACE,
     Kind.MEMBER_ROLE_CHANGED: Route((Admins(), AffectedMember()), ("inbox",)),
+    Kind.JOIN_REQUESTED: _WORKSPACE,
     Kind.STANDARD_CHANGED: _WORKSPACE,
 }
 
