@@ -84,6 +84,8 @@ env:
     GITHUB_APP_ID: ""
     GITHUB_APP_SLUG: ""
     GITHUB_APP_CLIENT_ID: ""
+    # Cloudflare Turnstile on password signup: on once both keys are set.
+    TURNSTILE_SITE_KEY: ""
   secret:
     - SECRET_KEY
     - GITGRIT_ENCRYPTION_KEY
@@ -97,3 +99,4 @@ env:
     - GITHUB_APP_PRIVATE_KEY_B64
     - GITHUB_APP_WEBHOOK_SECRET
     - GITHUB_APP_CLIENT_SECRET
+    - TURNSTILE_SECRET_KEY

@@ -282,6 +282,11 @@ if SIGNUP_MODE not in SIGNUP_MODES:
         f"GITGRIT_SIGNUP_MODE={SIGNUP_MODE!r}; expected one of {', '.join(SIGNUP_MODES)}"
     )
 
+# Cloudflare Turnstile on the sign-in box's password signup. On only when
+# both keys are set; unset, signup works as before.
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "")
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "")
+
 # First-run setup (creating the first superuser) is guarded by a token so
 # whoever reaches a fresh deployment first cannot claim it. Derived from
 # SECRET_KEY unless set explicitly; `manage.py setup_token` prints it.

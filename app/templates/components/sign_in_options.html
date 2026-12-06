@@ -52,6 +52,12 @@ login form when the login view renders it, absent on the home page.
   <a href="{% url 'account_reset_password' %}" class="link link-hover text-xs text-base-content/60 self-end -mt-1">Forgot password?</a>
   <button type="submit" class="btn btn-primary">Sign in</button>
   {% endif %}
+  {% if turnstile_site_key %}
+  {# Cloudflare Turnstile: checked when this box signs someone up (an unknown #}
+  {# email signs up from either button). #}
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-size="flexible"></div>
+  {% endif %}
 </form>
 
 {% if not invitation %}
