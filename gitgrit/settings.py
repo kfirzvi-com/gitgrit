@@ -282,6 +282,17 @@ if SIGNUP_MODE not in SIGNUP_MODES:
         f"GITGRIT_SIGNUP_MODE={SIGNUP_MODE!r}; expected one of {', '.join(SIGNUP_MODES)}"
     )
 
+# Cloudflare Turnstile on the sign-in box's password signup. On only when
+# both keys are set; unset, signup works as before.
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "")
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "")
+
+# The header that carries the visitor's real IP, for allauth's per-IP rate
+# limits (signup, login). Behind Cloudflare: CF-Connecting-IP. Set it only
+# when the server accepts traffic from Cloudflare alone, or anyone can fake
+# it. Unset: allauth uses REMOTE_ADDR.
+ALLAUTH_TRUSTED_CLIENT_IP_HEADER = os.environ.get("ALLAUTH_TRUSTED_CLIENT_IP_HEADER") or None
+
 # First-run setup (creating the first superuser) is guarded by a token so
 # whoever reaches a fresh deployment first cannot claim it. Derived from
 # SECRET_KEY unless set explicitly; `manage.py setup_token` prints it.

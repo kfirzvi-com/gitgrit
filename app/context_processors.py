@@ -4,6 +4,7 @@ from app.application import invitations
 from app.application.access import pending_access_request_count
 from app.domain.notifications.inbox import Inbox
 from app.domain.models import Membership, Tenant
+from app.infrastructure import turnstile
 
 # Users with this many workspaces or fewer get a plain list; above it the
 # switcher shows a search box.
@@ -28,6 +29,7 @@ def tenant_context(request):
         "auth_provider_github_enabled": settings.AUTH_PROVIDER_GITHUB_ENABLED,
         "auth_provider_gitlab_enabled": settings.AUTH_PROVIDER_GITLAB_ENABLED,
         "auth_provider_google_enabled": settings.AUTH_PROVIDER_GOOGLE_ENABLED,
+        "turnstile_site_key": settings.TURNSTILE_SITE_KEY if turnstile.enabled() else "",
     }
 
     if not hasattr(request, "user") or not request.user.is_authenticated:

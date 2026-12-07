@@ -30,6 +30,7 @@ from app.application.access import (
 )
 from app.application.workspace_service import can_create_own_workspace
 from app.domain.models import AccessRequest, Tenant
+from app.infrastructure import turnstile
 from app.presentation.auth_adapters import PENDING_USER_SESSION_KEY, _session_invitation
 from app.presentation.htmx import toast
 from app.presentation.views.invitation_views import sign_up_from_invitation
@@ -141,6 +142,11 @@ class EmailAwareLoginView(LoginView):
         if not form.is_valid():
             return self._render(form)
         email = form.cleaned_data["login"]
+        if turnstile.enabled() and not turnstile.verify(
+            request.POST.get("cf-turnstile-response", "")
+        ):
+            form.add_error(None, "Please confirm you're human, then try again.")
+            return self._render(form)
         try:
             password_validation.validate_password(password)
         except ValidationError as e:

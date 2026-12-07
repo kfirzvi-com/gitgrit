@@ -435,3 +435,55 @@ class TestSignInBox(TestCase):
         assert response.status_code == 200
         assert b"signs in with a provider" in response.content
         assert User.objects.count() == 1
+
+
+@override_settings(
+    SIGNUP_MODE="open", TURNSTILE_SITE_KEY="site-key", TURNSTILE_SECRET_KEY="secret"
+)
+class TestSignupTurnstile(TestCase):
+    """With Turnstile keys set, a password signup needs a passing token;
+    signing in does not."""
+
+    url = reverse("account_login")
+
+    def _post(self, email="new@example.com", passed=True, **extra):
+        data = {"login": email, "password": "a-long-passphrase", **extra}
+        with mock.patch("app.tasks.send_email.defer"), mock.patch(
+            "app.infrastructure.turnstile.verify", return_value=passed
+        ) as verify:
+            return self.client.post(self.url, data), verify
+
+    def test_sign_in_box_shows_the_widget(self):
+        assert b'data-sitekey="site-key"' in self.client.get(self.url).content
+
+    def test_signup_with_a_passing_token_creates_the_account(self):
+        response, verify = self._post(**{"cf-turnstile-response": "tok"})
+
+        verify.assert_called_once_with("tok")
+        assert response.status_code == 302
+        assert User.objects.filter(email="new@example.com").exists()
+
+    def test_signup_without_a_passing_token_creates_nothing(self):
+        response, _ = self._post(passed=False)
+
+        assert response.status_code == 200
+        assert b"confirm you" in response.content
+        assert not User.objects.exists()
+
+    def test_known_email_signs_in_without_a_check(self):
+        user = baker.make("app.User", email="ada@example.com")
+        user.set_password("a-long-passphrase")
+        user.save()
+
+        response, verify = self._post(email="ada@example.com")
+
+        verify.assert_not_called()
+        assert self.client.session["_auth_user_id"] == str(user.pk)
+
+    @override_settings(TURNSTILE_SITE_KEY="", TURNSTILE_SECRET_KEY="")
+    def test_without_keys_signup_works_as_before(self):
+        assert b"cf-turnstile" not in self.client.get(self.url).content
+        response, verify = self._post(passed=False)
+
+        verify.assert_not_called()
+        assert User.objects.filter(email="new@example.com").exists()
